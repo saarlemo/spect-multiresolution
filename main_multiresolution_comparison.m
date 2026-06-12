@@ -1,0 +1,51 @@
+%% Main script for Veriton multiresolution vs naive truncation comparison
+% This script is ready to run from the repository root or from this folder.
+% It creates a full-FOV high-resolution OSEM reference, naive truncated OSEM,
+% and multiresolution OSEM reconstructions with 2x, 4x, and 8x voxels.
+
+clear
+clc
+
+suiteDir = fileparts(mfilename("fullpath"));
+repoRoot = fileparts(suiteDir);
+addpath(suiteDir);
+addpath(genpath(fullfile(repoRoot, "source", "m-files")));
+addpath(genpath(fullfile(repoRoot, "VeritonCT", "codex-output")));
+
+cfg = mr_compare_config();
+cfg.outputDir = fullfile(repoRoot, "MultiResComparisonResults");
+
+% The Veriton options are copied into mr_compare_veriton_options.m.
+% To use another Veriton acquisition, edit the fpath/fpathCT defaults there
+% or override the factory here.
+cfg.optionsFactory = @mr_compare_veriton_options;
+
+% Ground truth and comparison checkpoints.
+cfg.groundTruthIterations = 80;
+cfg.compareToOwnConvergedReference = true;
+cfg.comparisonIterations = [1 2 4 8 16 32];
+cfg.includeFullFovConvergence = true;
+cfg.multiResolutionVoxelFactors = [2 4 8];
+cfg.useSaveNIter = true;
+
+% Main comparison is always against the high-resolution region only.
+cfg.saveFullMultiresolutionSlices = false;
+
+% Slice PDF color limits. Leave [] for automatic percentile scaling.
+% Example: cfg.sliceClim = [0 700];
+cfg.sliceClim = [];
+
+% Save high-resolution-region checkpoint volumes into a separate MAT-file.
+cfg.saveHighResolutionIterationVolumes = true;
+
+% Capture implementation-2 per-iteration timings from verbose output.
+% These are saved/plotted only when compareToOwnConvergedReference is true.
+cfg.logIterationTiming = true;
+cfg.timingLogVerbose = 2;
+cfg.saveRawTimingLogs = true;
+cfg.plotIterationTiming = true;
+
+results = run_multiresolution_comparison(cfg);
+
+disp(results.metrics)
+disp(results.reconstructionTiming)
