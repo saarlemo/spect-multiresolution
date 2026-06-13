@@ -44,7 +44,9 @@ records = [];
 caseVolumes = struct();
 iterationVolumes = struct();
 iterationVolumes.referenceIteration = double(cfg.groundTruthIterations);
-iterationVolumes.compareToOwnConvergedReference = logical(cfg.compareToOwnConvergedReference);
+iterationVolumes.referenceComparisons = struct( ...
+    'ownConverged', logical(cfg.saveOwnConvergedComparison), ...
+    'fullFovConverged', logical(cfg.saveFullFovConvergedComparison));
 iterationVolumes.highResolutionRegion = highRegion;
 iterationVolumes.full_fov.iterations = double(gtSaveIterations);
 iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations(gtPz, gtSaveIterations, baseOptions, gtOpt.param);
@@ -56,8 +58,14 @@ if cfg.includeFullFovConvergence
     fullFovCompareIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
     for iter = fullFovCompareIterations(:)'
         vol = mr_compare_get_saved_iteration_volume(iterationVolumes.full_fov.volumes, gtSaveIterations, iter);
-        rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, cfg.metrics);
-        records = [records; rec]; %#ok<AGROW>
+        if cfg.saveOwnConvergedComparison
+            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, cfg.metrics, "own_converged");
+            records = [records; rec]; %#ok<AGROW>
+        end
+        if cfg.saveFullFovConvergedComparison
+            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, cfg.metrics, "full_fov_converged");
+            records = [records; rec]; %#ok<AGROW>
+        end
     end
 end
 
@@ -71,18 +79,24 @@ results.naive.options = naiveOpt.param;
 results.naive.timing = naiveTiming;
 iterationVolumes.naive.iterations = double(methodSaveIterations);
 iterationVolumes.naive.volumes = mr_compare_stack_saved_iterations(naivePz, methodSaveIterations);
-if cfg.compareToOwnConvergedReference
-    naiveReference = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, cfg.groundTruthIterations);
-else
-    naiveReference = gtHigh;
-end
+naiveReference = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, cfg.groundTruthIterations);
 iterationVolumes.naive.referenceVolume = naiveReference;
+iterationVolumes.naive.ownReferenceVolume = naiveReference;
+iterationVolumes.naive.fullFovReferenceVolume = gtHigh;
 results.naive.referenceVolume = naiveReference;
+results.naive.ownReferenceVolume = naiveReference;
+results.naive.fullFovReferenceVolume = gtHigh;
 
 for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
-    rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, cfg.metrics);
-    records = [records; rec]; %#ok<AGROW>
+    if cfg.saveOwnConvergedComparison
+        rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, cfg.metrics, "own_converged");
+        records = [records; rec]; %#ok<AGROW>
+    end
+    if cfg.saveFullFovConvergedComparison
+        rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, cfg.metrics, "full_fov_converged");
+        records = [records; rec]; %#ok<AGROW>
+    end
     if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
     end
@@ -98,16 +112,20 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     timingSummary = [timingSummary; mr_compare_timing_summary(mrTiming)]; %#ok<AGROW>
     iterationVolumes.(fieldName).iterations = double(methodSaveIterations);
     iterationVolumes.(fieldName).volumes = mr_compare_stack_saved_iterations(mrPz, methodSaveIterations);
-    if cfg.compareToOwnConvergedReference
-        mrReference = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, cfg.groundTruthIterations);
-    else
-        mrReference = gtHigh;
-    end
+    mrReference = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, cfg.groundTruthIterations);
     iterationVolumes.(fieldName).referenceVolume = mrReference;
+    iterationVolumes.(fieldName).ownReferenceVolume = mrReference;
+    iterationVolumes.(fieldName).fullFovReferenceVolume = gtHigh;
     for iter = cfg.comparisonIterations(:)'
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
-        rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, cfg.metrics);
-        records = [records; rec]; %#ok<AGROW>
+        if cfg.saveOwnConvergedComparison
+            rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, cfg.metrics, "own_converged");
+            records = [records; rec]; %#ok<AGROW>
+        end
+        if cfg.saveFullFovConvergedComparison
+            rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, cfg.metrics, "full_fov_converged");
+            records = [records; rec]; %#ok<AGROW>
+        end
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
             if iscell(mrPz) && isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices
@@ -121,9 +139,16 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     results.(fieldName).timing = mrTiming;
     results.(fieldName).highResolutionVolume = caseVolumes.(fieldName);
     results.(fieldName).referenceVolume = mrReference;
+    results.(fieldName).ownReferenceVolume = mrReference;
+    results.(fieldName).fullFovReferenceVolume = gtHigh;
 end
 
-results.metrics = struct2table(records);
+if isempty(records)
+    results.metrics = table();
+else
+    results.metrics = struct2table(records);
+end
+results.metricsFile = "";
 results.iterationVolumeFile = "";
 results.iterationTiming = vertcat(timingTables{:});
 results.reconstructionTiming = timingSummary;
@@ -131,7 +156,10 @@ results.iterationTimingFile = "";
 results.reconstructionTimingFile = "";
 results.iterationTimingPlotFile = "";
 metricsFile = fullfile(cfg.outputDir, cfg.experimentName + "_metrics.csv");
-writetable(results.metrics, metricsFile);
+if ~isempty(results.metrics) && height(results.metrics) > 0
+    writetable(results.metrics, metricsFile);
+    results.metricsFile = string(metricsFile);
+end
 
 if cfg.logIterationTiming
     timingFile = cfg.iterationTimingFile;

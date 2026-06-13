@@ -1,5 +1,9 @@
-function rec = mr_compare_metrics(reference, estimate, modelName, iteration, factor, metrics)
+function rec = mr_compare_metrics(reference, estimate, modelName, iteration, factor, metrics, referenceType)
 %MR_COMPARE_METRICS Compute scalar image quality metrics.
+
+if nargin < 7 || isempty(referenceType)
+    referenceType = "reference";
+end
 
 reference = single(reference);
 estimate = single(estimate);
@@ -20,6 +24,7 @@ if rangeVal == 0
 end
 
 rec = struct();
+rec.referenceType = string(referenceType);
 rec.model = string(modelName);
 rec.iteration = double(iteration);
 rec.voxelFactor = double(factor);

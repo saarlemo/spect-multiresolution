@@ -22,7 +22,8 @@ cfg.optionsFactory = @mr_compare_veriton_options;
 
 % Ground truth and comparison checkpoints.
 cfg.groundTruthIterations = 80;
-cfg.compareToOwnConvergedReference = true;
+cfg.saveOwnConvergedComparison = true;
+cfg.saveFullFovConvergedComparison = true;
 cfg.comparisonIterations = [1 2 4 8 16 32];
 cfg.includeFullFovConvergence = true;
 cfg.multiResolutionVoxelFactors = [2 4 8];
@@ -41,7 +42,6 @@ cfg.sliceClim = [];
 cfg.saveHighResolutionIterationVolumes = true;
 
 % Capture implementation-2 per-iteration timings from verbose output.
-% These are saved/plotted only when compareToOwnConvergedReference is true.
 cfg.logIterationTiming = true;
 cfg.timingLogVerbose = 2;
 cfg.saveRawTimingLogs = true;

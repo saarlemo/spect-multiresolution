@@ -11,6 +11,15 @@ cfg.groundTruthIterations = double(cfg.groundTruthIterations);
 if cfg.groundTruthIterations < 1
     error("cfg.groundTruthIterations must be positive.");
 end
+if any(cfg.comparisonIterations > cfg.groundTruthIterations)
+    warning("mr_compare:ComparisonIterationsClamped", ...
+        "Ignoring cfg.comparisonIterations above cfg.groundTruthIterations (%d).", ...
+        cfg.groundTruthIterations);
+    cfg.comparisonIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
+end
+if isempty(cfg.comparisonIterations)
+    cfg.comparisonIterations = cfg.groundTruthIterations;
+end
 
 if ~isfield(cfg, "slicePlotIteration")
     cfg.slicePlotIteration = [];
@@ -40,9 +49,26 @@ cfg.comparisonIterations = unique([cfg.comparisonIterations cfg.slicePlotIterati
 if ~isfield(cfg, "includeFullFovConvergence")
     cfg.includeFullFovConvergence = true;
 end
-if ~isfield(cfg, "compareToOwnConvergedReference")
-    cfg.compareToOwnConvergedReference = true;
+legacyCompareToOwn = [];
+if isfield(cfg, "compareToOwnConvergedReference")
+    legacyCompareToOwn = logical(cfg.compareToOwnConvergedReference);
 end
+if ~isfield(cfg, "saveOwnConvergedComparison")
+    if isempty(legacyCompareToOwn)
+        cfg.saveOwnConvergedComparison = true;
+    else
+        cfg.saveOwnConvergedComparison = legacyCompareToOwn;
+    end
+end
+if ~isfield(cfg, "saveFullFovConvergedComparison")
+    if isempty(legacyCompareToOwn)
+        cfg.saveFullFovConvergedComparison = true;
+    else
+        cfg.saveFullFovConvergedComparison = ~legacyCompareToOwn;
+    end
+end
+cfg.saveOwnConvergedComparison = logical(cfg.saveOwnConvergedComparison);
+cfg.saveFullFovConvergedComparison = logical(cfg.saveFullFovConvergedComparison);
 if ~isfield(cfg, "saveHighResolutionIterationVolumes")
     cfg.saveHighResolutionIterationVolumes = true;
 end
@@ -52,7 +78,7 @@ end
 if ~isfield(cfg, "logIterationTiming")
     cfg.logIterationTiming = true;
 end
-cfg.logIterationTiming = logical(cfg.logIterationTiming) && logical(cfg.compareToOwnConvergedReference);
+cfg.logIterationTiming = logical(cfg.logIterationTiming);
 if ~isfield(cfg, "timingLogVerbose")
     cfg.timingLogVerbose = 2;
 end

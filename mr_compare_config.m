@@ -8,10 +8,11 @@ cfg.outputDir = fullfile(pwd, "MultiResComparisonResults");
 % Ground truth: conventional full FOV, high-resolution OSEM.
 cfg.groundTruthIterations = 80;
 
-% If true, each method is compared to its own cfg.groundTruthIterations
-% checkpoint. If false, all methods are compared against the full-FOV
-% high-resolution reference.
-cfg.compareToOwnConvergedReference = true;
+% Enabled metric/reference comparisons. Every method is reconstructed to
+% cfg.groundTruthIterations; these flags only control which comparisons are
+% saved and plotted from the saved checkpoints.
+cfg.saveOwnConvergedComparison = true;
+cfg.saveFullFovConvergedComparison = true;
 
 % Checkpoints for naive and multiresolution comparisons.
 cfg.comparisonIterations = [1 2 4 8 16 32];
@@ -63,9 +64,6 @@ cfg.saveHighResolutionIterationVolumes = true;
 cfg.highResolutionIterationVolumeFile = "";
 
 % Implementation 2 reports per-iteration elapsed times when verbose >= 2.
-% Timing logs, CSVs, and plots are written only when
-% cfg.compareToOwnConvergedReference is true, so every method is timed over
-% its own full-convergence run.
 cfg.logIterationTiming = true;
 cfg.timingLogVerbose = 2;
 cfg.saveRawTimingLogs = true;
