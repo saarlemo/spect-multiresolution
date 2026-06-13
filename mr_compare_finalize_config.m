@@ -12,6 +12,31 @@ if cfg.groundTruthIterations < 1
     error("cfg.groundTruthIterations must be positive.");
 end
 
+if ~isfield(cfg, "slicePlotIteration")
+    cfg.slicePlotIteration = [];
+end
+if isempty(cfg.slicePlotIteration)
+    validSliceIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
+    if isempty(validSliceIterations)
+        cfg.slicePlotIteration = cfg.groundTruthIterations;
+    else
+        cfg.slicePlotIteration = max(validSliceIterations);
+    end
+else
+    cfg.slicePlotIteration = double(cfg.slicePlotIteration);
+end
+if ~isscalar(cfg.slicePlotIteration) || cfg.slicePlotIteration < 1
+    error("cfg.slicePlotIteration must be empty or a positive scalar iteration number.");
+end
+cfg.slicePlotIteration = round(cfg.slicePlotIteration);
+if cfg.slicePlotIteration > cfg.groundTruthIterations
+    warning("mr_compare:SlicePlotIterationClamped", ...
+        "cfg.slicePlotIteration (%d) exceeds cfg.groundTruthIterations (%d); using cfg.groundTruthIterations for slice plots.", ...
+        cfg.slicePlotIteration, cfg.groundTruthIterations);
+    cfg.slicePlotIteration = cfg.groundTruthIterations;
+end
+cfg.comparisonIterations = unique([cfg.comparisonIterations cfg.slicePlotIteration]);
+
 if ~isfield(cfg, "includeFullFovConvergence")
     cfg.includeFullFovConvergence = true;
 end

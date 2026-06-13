@@ -21,24 +21,28 @@ else
     end
 end
 
-save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, clim, cfg);
+save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, clim, cfg, cfg.groundTruthIterations);
 for ii = 1:numel(caseNames)
     name = caseNames{ii};
     vol = caseVolumes.(name);
     idx = min(sliceIndex, size(vol, sliceDim));
-    save_one(vol, name, sliceDim, idx, clim, cfg);
+    save_one(vol, name, sliceDim, idx, clim, cfg, cfg.slicePlotIteration);
 end
 end
 
-function save_one(volume, name, sliceDim, sliceIndex, clim, cfg)
+function save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
 fig = figure("Visible", "off", "Color", "w");
 img = extract_slice(volume, sliceDim, sliceIndex);
 imagesc(img, clim);
 axis image off
 colormap gray
 colorbar
-title(strrep(name, "_", " ") + " slice " + sliceIndex);
-exportgraphics(fig, fullfile(cfg.outputDir, cfg.experimentName + "_" + name + "_slice.pdf"), "ContentType", "vector");
+name = string(name);
+iterationText = string(reconstructionIteration);
+sliceText = string(sliceIndex);
+title(strrep(name, "_", " ") + " iteration " + iterationText + " slice " + sliceText);
+fileName = cfg.experimentName + "_" + name + "_iter" + iterationText + "_slice.pdf";
+exportgraphics(fig, fullfile(cfg.outputDir, fileName), "ContentType", "vector");
 close(fig);
 end
 

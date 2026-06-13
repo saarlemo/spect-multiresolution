@@ -49,6 +49,7 @@ iterationVolumes.highResolutionRegion = highRegion;
 iterationVolumes.full_fov.iterations = double(gtSaveIterations);
 iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations(gtPz, gtSaveIterations, baseOptions, gtOpt.param);
 iterationVolumes.full_fov.referenceVolume = gtHigh;
+caseVolumes.full_fov = mr_compare_get_saved_iteration_volume(iterationVolumes.full_fov.volumes, gtSaveIterations, cfg.slicePlotIteration);
 methodSaveIterations = mr_compare_method_save_iterations(cfg);
 
 if cfg.includeFullFovConvergence
@@ -82,7 +83,7 @@ for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
     rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, cfg.metrics);
     records = [records; rec]; %#ok<AGROW>
-    if iter == max(cfg.comparisonIterations)
+    if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
     end
 end
@@ -107,7 +108,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
         rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, cfg.metrics);
         records = [records; rec]; %#ok<AGROW>
-        if iter == max(cfg.comparisonIterations)
+        if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
             if iscell(mrPz) && isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices
                 assembled = mr_compare_assemble_multiresolution_volume(mrPz, mrOpt.param, cfg.visualizeAsConcentration);

@@ -28,8 +28,10 @@ cfg.multiResolutionVoxelFactors = [2 4 8];
 cfg.metrics = ["ssim" "rmse" "nrmse" "mae" "psnr" "corr"];
 
 % Slice export settings. Empty sliceIndex means center slice.
+% Empty slicePlotIteration uses the largest requested comparison iteration.
 cfg.sliceDimension = 3;
 cfg.sliceIndex = [];
+cfg.slicePlotIteration = [];
 cfg.sliceClim = []; % [] = automatic percentile scaling, or [low high].
 cfg.saveSlicesForAllIterations = false;
 

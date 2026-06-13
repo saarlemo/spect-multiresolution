@@ -33,6 +33,8 @@ cfg.saveFullMultiresolutionSlices = false;
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
 % Example: cfg.sliceClim = [0 700];
+% Slice plots use this OSEM iteration for full-FOV, naive, and multires.
+cfg.slicePlotIteration = 4;
 cfg.sliceClim = [];
 
 % Save high-resolution-region checkpoint volumes into a separate MAT-file.
