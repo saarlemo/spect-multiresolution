@@ -57,9 +57,9 @@ cfg.experimentName = "multires_vs_naive";
 cfg.usePreparedOptionsCache = false;
 cfg.preparedOptionsCacheFile = "";
 
-% Save high-resolution-region volumes for every requested checkpoint in a
-% separate MAT-file. To save every iteration, set cfg.comparisonIterations
-% to the desired full range, e.g. 1:32.
+% High-resolution-region checkpoint volumes are always saved in a separate
+% MAT-file before plotting. To save every iteration, set
+% cfg.comparisonIterations to the desired full range, e.g. 1:32.
 cfg.saveHighResolutionIterationVolumes = true;
 cfg.highResolutionIterationVolumeFile = "";
 

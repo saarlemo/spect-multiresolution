@@ -1,6 +1,7 @@
-function mr_compare_save_slices(gtHigh, caseVolumes, cfg)
+function sliceFiles = mr_compare_save_slices(gtHigh, caseVolumes, cfg)
 %MR_COMPARE_SAVE_SLICES Save one comparison slice per reconstruction as PDF.
 
+sliceFiles = strings(0, 1);
 sliceDim = cfg.sliceDimension;
 sliceIndex = cfg.sliceIndex;
 if isempty(sliceIndex)
@@ -21,16 +22,16 @@ else
     end
 end
 
-save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, clim, cfg, cfg.groundTruthIterations);
+sliceFiles(end + 1, 1) = save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, clim, cfg, cfg.groundTruthIterations);
 for ii = 1:numel(caseNames)
     name = caseNames{ii};
     vol = caseVolumes.(name);
     idx = min(sliceIndex, size(vol, sliceDim));
-    save_one(vol, name, sliceDim, idx, clim, cfg, cfg.slicePlotIteration);
+    sliceFiles(end + 1, 1) = save_one(vol, name, sliceDim, idx, clim, cfg, cfg.slicePlotIteration); %#ok<AGROW>
 end
 end
 
-function save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
+function plotFile = save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
 fig = figure("Visible", "off", "Color", "w");
 img = extract_slice(volume, sliceDim, sliceIndex);
 imagesc(img, clim);
@@ -42,7 +43,8 @@ iterationText = string(reconstructionIteration);
 sliceText = string(sliceIndex);
 title(strrep(name, "_", " ") + " iteration " + iterationText + " slice " + sliceText);
 fileName = cfg.experimentName + "_" + name + "_iter" + iterationText + "_slice.pdf";
-exportgraphics(fig, fullfile(cfg.outputDir, fileName), "ContentType", "vector");
+plotFile = string(fullfile(cfg.outputDir, fileName));
+exportgraphics(fig, plotFile, "ContentType", "vector");
 close(fig);
 end
 

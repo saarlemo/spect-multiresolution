@@ -1,6 +1,7 @@
-function mr_compare_plot_metrics(metricsTable, cfg)
+function plotFiles = mr_compare_plot_metrics(metricsTable, cfg)
 %MR_COMPARE_PLOT_METRICS Save metric-vs-iteration plots as PDFs.
 
+plotFiles = strings(0, 1);
 if isempty(metricsTable) || height(metricsTable) == 0
     return
 end
@@ -46,7 +47,9 @@ for rr = 1:numel(referenceTypes)
         legend("Location", "best");
         title(reference_label(referenceTypes(rr)) + ": " + metricName + " vs iteration");
         fileName = cfg.experimentName + "_" + referenceTypes(rr) + "_" + metricName + ".pdf";
-        exportgraphics(fig, fullfile(cfg.outputDir, fileName), "ContentType", "vector");
+        plotFile = fullfile(cfg.outputDir, fileName);
+        exportgraphics(fig, plotFile, "ContentType", "vector");
+        plotFiles(end + 1, 1) = string(plotFile); %#ok<AGROW>
         close(fig);
     end
 end

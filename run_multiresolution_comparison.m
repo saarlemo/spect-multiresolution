@@ -150,6 +150,8 @@ else
 end
 results.metricsFile = "";
 results.iterationVolumeFile = "";
+results.resultsFile = "";
+results.sliceVolumes = caseVolumes;
 results.iterationTiming = vertcat(timingTables{:});
 results.reconstructionTiming = timingSummary;
 results.iterationTimingFile = "";
@@ -174,24 +176,18 @@ if cfg.logIterationTiming
     writetable(results.reconstructionTiming, summaryFile);
     results.iterationTimingFile = string(timingFile);
     results.reconstructionTimingFile = string(summaryFile);
-    if cfg.plotIterationTiming
-        results.iterationTimingPlotFile = mr_compare_plot_timing(results.iterationTiming, cfg);
-    end
 end
 
-if cfg.saveHighResolutionIterationVolumes
-    iterationVolumeFile = cfg.highResolutionIterationVolumeFile;
-    if strlength(string(iterationVolumeFile)) == 0
-        iterationVolumeFile = fullfile(cfg.outputDir, cfg.experimentName + "_highres_iterations.mat");
-    end
-    save(iterationVolumeFile, "iterationVolumes", "-v7.3");
-    results.iterationVolumeFile = string(iterationVolumeFile);
+iterationVolumeFile = cfg.highResolutionIterationVolumeFile;
+if strlength(string(iterationVolumeFile)) == 0
+    iterationVolumeFile = fullfile(cfg.outputDir, cfg.experimentName + "_highres_iterations.mat");
 end
+save(iterationVolumeFile, "iterationVolumes", "-v7.3");
+results.iterationVolumeFile = string(iterationVolumeFile);
 
-mr_compare_plot_metrics(results.metrics, cfg);
-mr_compare_save_slices(gtHigh, caseVolumes, cfg);
-
-save(fullfile(cfg.outputDir, cfg.experimentName + "_results.mat"), "results", "-v7.3");
+resultsFile = fullfile(cfg.outputDir, cfg.experimentName + "_results.mat");
+results.resultsFile = string(resultsFile);
+save(resultsFile, "results", "-v7.3");
 
 fprintf("Comparison complete. Results written to %s\n", cfg.outputDir);
 end

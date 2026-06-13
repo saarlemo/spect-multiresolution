@@ -38,7 +38,7 @@ cfg.saveFullMultiresolutionSlices = false;
 cfg.slicePlotIteration = 4;
 cfg.sliceClim = [];
 
-% Save high-resolution-region checkpoint volumes into a separate MAT-file.
+% High-resolution-region checkpoint volumes are always saved before plotting.
 cfg.saveHighResolutionIterationVolumes = true;
 
 % Capture implementation-2 per-iteration timings from verbose output.
@@ -48,6 +48,8 @@ cfg.saveRawTimingLogs = true;
 cfg.plotIterationTiming = true;
 
 results = run_multiresolution_comparison(cfg);
+plotFiles = mr_compare_plot_results(results.resultsFile);
 
 disp(results.metrics)
 disp(results.reconstructionTiming)
+disp(plotFiles)

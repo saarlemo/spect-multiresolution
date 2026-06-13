@@ -1,0 +1,90 @@
+function plotFiles = mr_compare_plot_results(resultsInput, cfgOverrides)
+%MR_COMPARE_PLOT_RESULTS Generate all plots from saved comparison results.
+%
+% Usage:
+%   plotFiles = mr_compare_plot_results(results)
+%   plotFiles = mr_compare_plot_results("MultiResComparisonResults/multires_vs_naive_results.mat")
+%   plotFiles = mr_compare_plot_results(results, struct("sliceClim", [0 700]))
+
+if nargin < 2
+    cfgOverrides = struct();
+end
+
+results = load_results(resultsInput);
+cfg = results.config;
+cfg = apply_overrides(cfg, cfgOverrides);
+if ~exist(cfg.outputDir, "dir")
+    mkdir(cfg.outputDir);
+end
+
+plotFiles = struct();
+plotFiles.metrics = mr_compare_plot_metrics(results.metrics, cfg);
+plotFiles.timing = "";
+if isfield(cfg, "logIterationTiming") && cfg.logIterationTiming ...
+        && isfield(cfg, "plotIterationTiming") && cfg.plotIterationTiming ...
+        && isfield(results, "iterationTiming")
+    plotFiles.timing = mr_compare_plot_timing(results.iterationTiming, cfg);
+end
+
+caseVolumes = get_slice_volumes(results, cfg);
+plotFiles.slices = mr_compare_save_slices(results.groundTruth.highResolutionVolume, caseVolumes, cfg);
+end
+
+function results = load_results(resultsInput)
+if ischar(resultsInput) || isstring(resultsInput)
+    loaded = load(resultsInput, "results");
+    results = loaded.results;
+else
+    results = resultsInput;
+end
+end
+
+function cfg = apply_overrides(cfg, cfgOverrides)
+if isempty(cfgOverrides)
+    return
+end
+names = fieldnames(cfgOverrides);
+for ii = 1:numel(names)
+    cfg.(names{ii}) = cfgOverrides.(names{ii});
+end
+end
+
+function caseVolumes = get_slice_volumes(results, cfg)
+caseVolumes = results.sliceVolumes;
+if ~isfield(results, "config") || ~isfield(results.config, "slicePlotIteration") ...
+        || cfg.slicePlotIteration == results.config.slicePlotIteration
+    return
+end
+
+if ~isfield(results, "iterationVolumeFile") || strlength(string(results.iterationVolumeFile)) == 0 ...
+        || ~isfile(results.iterationVolumeFile)
+    warning("mr_compare:SliceIterationUnavailable", ...
+        "Using saved slice volumes from iteration %d because checkpoint volumes are unavailable for iteration %d.", ...
+        results.config.slicePlotIteration, cfg.slicePlotIteration);
+    return
+end
+
+loaded = load(results.iterationVolumeFile, "iterationVolumes");
+iterationVolumes = loaded.iterationVolumes;
+try
+    caseVolumes = struct();
+    caseVolumes.full_fov = mr_compare_get_saved_iteration_volume( ...
+        iterationVolumes.full_fov.volumes, iterationVolumes.full_fov.iterations, cfg.slicePlotIteration);
+    caseVolumes.naive = mr_compare_get_saved_iteration_volume( ...
+        iterationVolumes.naive.volumes, iterationVolumes.naive.iterations, cfg.slicePlotIteration);
+
+    names = fieldnames(iterationVolumes);
+    for ii = 1:numel(names)
+        name = names{ii};
+        if startsWith(name, "multires_") && isfield(iterationVolumes.(name), "volumes")
+            caseVolumes.(name) = mr_compare_get_saved_iteration_volume( ...
+                iterationVolumes.(name).volumes, iterationVolumes.(name).iterations, cfg.slicePlotIteration);
+        end
+    end
+catch ME
+    warning("mr_compare:SliceIterationUnavailable", ...
+        "Using saved slice volumes from iteration %d because iteration %d could not be loaded: %s", ...
+        results.config.slicePlotIteration, cfg.slicePlotIteration, ME.message);
+    caseVolumes = results.sliceVolumes;
+end
+end
