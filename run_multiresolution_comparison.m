@@ -54,6 +54,8 @@ iterationVolumes.full_fov.iterations = double(gtSaveIterations);
 iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations(gtPz, gtSaveIterations, baseOptions, gtOpt.param);
 iterationVolumes.full_fov.referenceVolume = gtHigh;
 caseVolumes.full_fov = mr_compare_get_saved_iteration_volume(iterationVolumes.full_fov.volumes, gtSaveIterations, cfg.slicePlotIteration);
+fullReconVolume = mr_compare_get_saved_iteration_volume(gtPz, gtSaveIterations, cfg.slicePlotIteration);
+results.fullReconSlice = mr_compare_full_recon_slice(fullReconVolume, highRegion, cfg, cfg.slicePlotIteration);
 methodSaveIterations = mr_compare_method_save_iterations(cfg);
 
 if cfg.includeFullFovConvergence

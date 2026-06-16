@@ -28,6 +28,10 @@ end
 
 caseVolumes = get_slice_volumes(results, cfg);
 plotFiles.slices = mr_compare_save_slices(results.groundTruth.highResolutionVolume, caseVolumes, cfg);
+plotFiles.fullRecon = "";
+if isfield(results, "fullReconSlice")
+    plotFiles.fullRecon = mr_compare_save_full_recon_slice(results.fullReconSlice, cfg);
+end
 end
 
 function results = load_results(resultsInput)
