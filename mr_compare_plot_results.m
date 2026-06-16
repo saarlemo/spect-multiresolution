@@ -13,6 +13,7 @@ end
 results = load_results(resultsInput);
 cfg = results.config;
 cfg = apply_overrides(cfg, cfgOverrides);
+cfg = apply_plot_defaults(cfg);
 if ~exist(cfg.outputDir, "dir")
     mkdir(cfg.outputDir);
 end
@@ -50,6 +51,19 @@ end
 names = fieldnames(cfgOverrides);
 for ii = 1:numel(names)
     cfg.(names{ii}) = cfgOverrides.(names{ii});
+end
+end
+
+function cfg = apply_plot_defaults(cfg)
+if ~isfield(cfg, "sliceClim")
+    cfg.sliceClim = [];
+end
+if ~isfield(cfg, "shareSliceColorScale")
+    cfg.shareSliceColorScale = true;
+end
+cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
+if ~isfield(cfg, "colormap")
+    cfg.colormap = "gray";
 end
 end
 

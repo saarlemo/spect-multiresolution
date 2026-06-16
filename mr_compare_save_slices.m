@@ -1,6 +1,7 @@
 function sliceFiles = mr_compare_save_slices(gtHigh, caseVolumes, cfg)
 %MR_COMPARE_SAVE_SLICES Save one comparison slice per reconstruction as PDF.
 
+cfg = plot_defaults(cfg);
 sliceFiles = strings(0, 1);
 sliceDim = cfg.sliceDimension;
 sliceIndex = cfg.sliceIndex;
@@ -8,35 +9,43 @@ if isempty(sliceIndex)
     sliceIndex = round(size(gtHigh, sliceDim) / 2);
 end
 
-allValues = double(gtHigh(:));
 caseNames = fieldnames(caseVolumes);
-for ii = 1:numel(caseNames)
-    allValues = [allValues; double(caseVolumes.(caseNames{ii})(:))]; %#ok<AGROW>
-end
-if isfield(cfg, "sliceClim") && ~isempty(cfg.sliceClim)
-    clim = double(cfg.sliceClim);
-else
-    clim = prctile(allValues(isfinite(allValues)), [1 99.5]);
-    if clim(1) == clim(2)
-        clim = [min(allValues) max(allValues)];
-    end
+sharedClim = [];
+if cfg.shareSliceColorScale
+    sharedClim = shared_slice_clim(gtHigh, caseVolumes, cfg);
 end
 
-sliceFiles(end + 1, 1) = save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, clim, cfg, cfg.groundTruthIterations);
+sliceFiles(end + 1, 1) = save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, sharedClim, cfg, cfg.groundTruthIterations);
 for ii = 1:numel(caseNames)
     name = caseNames{ii};
     vol = caseVolumes.(name);
     idx = min(sliceIndex, size(vol, sliceDim));
-    sliceFiles(end + 1, 1) = save_one(vol, name, sliceDim, idx, clim, cfg, cfg.slicePlotIteration); %#ok<AGROW>
+    sliceFiles(end + 1, 1) = save_one(vol, name, sliceDim, idx, sharedClim, cfg, cfg.slicePlotIteration); %#ok<AGROW>
+end
+end
+
+function cfg = plot_defaults(cfg)
+if ~isfield(cfg, "sliceClim")
+    cfg.sliceClim = [];
+end
+if ~isfield(cfg, "shareSliceColorScale")
+    cfg.shareSliceColorScale = true;
+end
+cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
+if ~isfield(cfg, "colormap")
+    cfg.colormap = "gray";
 end
 end
 
 function plotFile = save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
 fig = figure("Visible", "off", "Color", "w");
 img = extract_slice(volume, sliceDim, sliceIndex);
+if isempty(clim)
+    clim = mr_compare_slice_clim(img, cfg);
+end
 imagesc(img, clim);
 axis image off
-colormap gray
+mr_compare_apply_colormap(cfg);
 colorbar
 name = string(name);
 iterationText = string(reconstructionIteration);
@@ -46,6 +55,15 @@ fileName = cfg.experimentName + "_" + plot_slug(name) + "_iter" + iterationText 
 plotFile = string(fullfile(cfg.outputDir, fileName));
 exportgraphics(fig, plotFile, "ContentType", "vector");
 close(fig);
+end
+
+function clim = shared_slice_clim(gtHigh, caseVolumes, cfg)
+allValues = double(gtHigh(:));
+caseNames = fieldnames(caseVolumes);
+for ii = 1:numel(caseNames)
+    allValues = [allValues; double(caseVolumes.(caseNames{ii})(:))]; %#ok<AGROW>
+end
+clim = mr_compare_slice_clim(allValues, cfg);
 end
 
 function label = plot_label(name)

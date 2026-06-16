@@ -73,6 +73,16 @@ if ~isfield(cfg, "metrics")
     cfg.metrics = [];
 end
 cfg.metrics = string(cfg.metrics);
+if ~isfield(cfg, "sliceClim")
+    cfg.sliceClim = [];
+end
+if ~isfield(cfg, "shareSliceColorScale")
+    cfg.shareSliceColorScale = true;
+end
+cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
+if ~isfield(cfg, "colormap")
+    cfg.colormap = "gray";
+end
 if ~isfield(cfg, "saveHighResolutionIterationVolumes")
     cfg.saveHighResolutionIterationVolumes = true;
 end

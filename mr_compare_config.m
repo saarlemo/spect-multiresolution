@@ -34,6 +34,8 @@ cfg.sliceDimension = 3;
 cfg.sliceIndex = [];
 cfg.slicePlotIteration = [];
 cfg.sliceClim = []; % [] = automatic percentile scaling, or [low high].
+cfg.shareSliceColorScale = true;
+cfg.colormap = "gray";
 cfg.saveSlicesForAllIterations = false;
 
 % Use concentration-like values for assembled/full-FOV visualizations.
