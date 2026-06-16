@@ -35,23 +35,13 @@ options = struct();
 if strlength(string(args.fpath)) > 0
     options.fpath = char(args.fpath);
 else
-    options.fpath = strcat(path0, '/niilo/Documents/tomodata/GATE/XCAT/xcat_350MBq_v2/projections_csv');
+    options.fpath = char(strcat(path0, '/niilo/Documents/tomodata/Veriton/240430_Patient_20240430/Study_1/Scan_7/Bed_1'));
 end
 if strlength(string(args.fpathCT)) > 0
     options.fpathCT = char(args.fpathCT);
 else
-    options.fpathCT = strcat(path0, '/niilo/Documents/tomodata/GATE/XCAT/xcat_350MBq_v2/mumap');
+    options.fpathCT = char(strcat(path0, '/niilo/Documents/tomodata/Veriton/240430_Patient_20240430/Study_1/Scan_5/Bed_1/Report_1'));
 end
-
-f = fopen(strcat(options.fpathCT, '/mumap.raw'));
-att_data = fread(f, 'float32');
-fclose(f);
-att_data = reshape(att_data, 128, 128, 128);
-att_data = flip(att_data, 2);
-att_data = rot90(att_data);
-options.vaimennus = att_data;
-options.attenuationVoxelSize = 2.46 * [1 1 1];
-options = rmfield(options, 'fpathCT');
 
 % Scanner properties.
 options.SPECT = true;
@@ -98,9 +88,9 @@ options.storeMultiResolution = true;
 options.attenuation_correction = true;
 options.CT_attenuation = false;
 options.useMaskBP = false;
-options.normalization_correction = false;
-options.useMaskFP = false;
-options.scatter_correction = false;
+options.normalization_correction = true;
+options.useMaskFP = true;
+options.scatter_correction = true;
 options.eWin = [130 151];
 options.eWinL = [111 130];
 options.eWinU = [151 168];
