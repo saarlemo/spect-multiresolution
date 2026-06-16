@@ -41,11 +41,27 @@ colorbar
 name = string(name);
 iterationText = string(reconstructionIteration);
 sliceText = string(sliceIndex);
-title(strrep(name, "_", " ") + " iteration " + iterationText + " slice " + sliceText);
-fileName = cfg.experimentName + "_" + name + "_iter" + iterationText + "_slice.pdf";
+title(plot_label(name) + " iteration " + iterationText + " slice " + sliceText);
+fileName = cfg.experimentName + "_" + plot_slug(name) + "_iter" + iterationText + "_slice.pdf";
 plotFile = string(fullfile(cfg.outputDir, fileName));
 exportgraphics(fig, plotFile, "ContentType", "vector");
 close(fig);
+end
+
+function label = plot_label(name)
+if name == "naive"
+    label = "Truncated FOV";
+else
+    label = strrep(name, "_", " ");
+end
+end
+
+function slug = plot_slug(name)
+if name == "naive"
+    slug = "truncated";
+else
+    slug = name;
+end
 end
 
 function img = extract_slice(volume, sliceDim, sliceIndex)

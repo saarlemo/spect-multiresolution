@@ -14,7 +14,7 @@ cfg.groundTruthIterations = 80;
 cfg.saveOwnConvergedComparison = true;
 cfg.saveFullFovConvergedComparison = true;
 
-% Checkpoints for naive and multiresolution comparisons.
+% Checkpoints for truncated-FOV and multiresolution comparisons.
 cfg.comparisonIterations = [1 2 4 8 16 32];
 
 % Also compare the full-FOV high-resolution reconstruction at these
@@ -50,7 +50,7 @@ cfg.saveFullMultiresolutionSlices = false;
 cfg.useSaveNIter = true;
 
 % Name prefix for result files.
-cfg.experimentName = "multires_vs_naive";
+cfg.experimentName = "multires_vs_truncated";
 
 % Optional suite-created cache for the loaded Veriton options. Leave false
 % to always reload from the source data paths.

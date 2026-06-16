@@ -33,7 +33,7 @@ for rr = 1:numel(referenceTypes)
                 if groups(gg) == "full_fov"
                     label = "Full FOV";
                 elseif groups(gg) == "naive"
-                    label = "Naive truncated";
+                    label = "Truncated FOV";
                 else
                     label = char(groups(gg));
                 end

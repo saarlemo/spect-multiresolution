@@ -3,7 +3,7 @@ function plotFiles = mr_compare_plot_results(resultsInput, cfgOverrides)
 %
 % Usage:
 %   plotFiles = mr_compare_plot_results(results)
-%   plotFiles = mr_compare_plot_results("MultiResComparisonResults/multires_vs_naive_results.mat")
+%   plotFiles = mr_compare_plot_results("MultiResComparisonResults/multires_vs_truncated_results.mat")
 %   plotFiles = mr_compare_plot_results(results, struct("sliceClim", [0 700]))
 
 if nargin < 2

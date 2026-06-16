@@ -35,7 +35,7 @@ methodName = string(methodName);
 if methodName == "full_fov"
     label = "Full FOV";
 elseif methodName == "naive"
-    label = "Naive truncated";
+    label = "Truncated FOV";
 elseif startsWith(methodName, "multires_")
     label = "MR " + extractAfter(methodName, "multires_");
 else

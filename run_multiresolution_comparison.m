@@ -69,7 +69,7 @@ if cfg.includeFullFovConvergence
     end
 end
 
-fprintf("Running naive truncated model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
+fprintf("Running truncated-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
 naiveOptions = mr_compare_make_naive_options(baseOptions, cfg);
 [naivePz, naiveRecPar, naiveOpt, naiveTiming] = mr_compare_reconstruct(naiveOptions, "naive", cfg);
 timingTables{end + 1} = naiveTiming.iterationTiming;
