@@ -43,6 +43,9 @@ for rr = 1:numel(referenceTypes)
         end
         xlabel("OSEM iteration");
         ylabel(metricName);
+        if use_log_y_axis(metricName)
+            set(gca, "YScale", "log");
+        end
         grid on
         legend("Location", "best");
         title(reference_label(referenceTypes(rr)) + ": " + metricName + " vs iteration");
@@ -53,6 +56,10 @@ for rr = 1:numel(referenceTypes)
         close(fig);
     end
 end
+end
+
+function tf = use_log_y_axis(metricName)
+tf = any(lower(string(metricName)) == ["rmse" "nrmse"]);
 end
 
 function label = reference_label(referenceType)
