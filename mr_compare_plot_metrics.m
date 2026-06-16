@@ -16,20 +16,29 @@ for rr = 1:numel(referenceTypes)
     referenceRows = metricsTable.referenceType == referenceTypes(rr);
     for ii = 1:numel(metricNames)
         metricName = metricNames{ii};
+        metricValues = metricsTable.(metricName)(referenceRows);
+        if ~any(isfinite(metricValues))
+            continue
+        end
         fig = figure("Visible", "off", "Color", "w");
         hold on
         groups = unique(metricsTable.model(referenceRows), "stable");
         for gg = 1:numel(groups)
             modelRows = referenceRows & metricsTable.model == groups(gg);
             if groups(gg) == "multiresolution"
-                factors = unique(metricsTable.voxelFactor(modelRows & ~isnan(metricsTable.voxelFactor)));
+                factors = unique(metricsTable.voxelFactor(modelRows & ~isnan(metricsTable.voxelFactor) ...
+                    & isfinite(metricsTable.(metricName))));
                 for ff = 1:numel(factors)
-                    rows = modelRows & metricsTable.voxelFactor == factors(ff);
+                    rows = modelRows & metricsTable.voxelFactor == factors(ff) ...
+                        & isfinite(metricsTable.(metricName));
                     plot(metricsTable.iteration(rows), metricsTable.(metricName)(rows), "-o", ...
                         "DisplayName", sprintf("MR %dx", factors(ff)));
                 end
             else
-                rows = modelRows;
+                rows = modelRows & isfinite(metricsTable.(metricName));
+                if ~any(rows)
+                    continue
+                end
                 if groups(gg) == "full_fov"
                     label = "Full FOV";
                 elseif groups(gg) == "naive"
@@ -42,13 +51,13 @@ for rr = 1:numel(referenceTypes)
             end
         end
         xlabel("OSEM iteration");
-        ylabel(metricName);
+        ylabel(metric_label(metricName));
         if use_log_y_axis(metricName)
             set(gca, "YScale", "log");
         end
         grid on
         legend("Location", "best");
-        title(reference_label(referenceTypes(rr)) + ": " + metricName + " vs iteration");
+        title(reference_label(referenceTypes(rr)) + ": " + metric_label(metricName) + " vs iteration");
         fileName = cfg.experimentName + "_" + referenceTypes(rr) + "_" + metricName + ".pdf";
         plotFile = fullfile(cfg.outputDir, fileName);
         exportgraphics(fig, plotFile, "ContentType", "vector");
@@ -59,7 +68,23 @@ end
 end
 
 function tf = use_log_y_axis(metricName)
-tf = any(lower(string(metricName)) == ["rmse" "nrmse"]);
+tf = any(lower(string(metricName)) == ["rmse" "nrmse" "update_norm" "relative_update_norm" ...
+    "update_rmse" "relative_update_rmse"]);
+end
+
+function label = metric_label(metricName)
+metricName = string(metricName);
+if metricName == "update_norm"
+    label = "Update norm";
+elseif metricName == "relative_update_norm"
+    label = "Relative update norm";
+elseif metricName == "update_rmse"
+    label = "Update RMSE";
+elseif metricName == "relative_update_rmse"
+    label = "Relative update RMSE";
+else
+    label = metricName;
+end
 end
 
 function label = reference_label(referenceType)
@@ -68,6 +93,8 @@ if referenceType == "own_converged"
     label = "Own converged reference";
 elseif referenceType == "full_fov_converged"
     label = "Full-FOV converged reference";
+elseif referenceType == "previous_iteration"
+    label = "Previous iteration";
 else
     label = strrep(referenceType, "_", " ");
 end

@@ -69,6 +69,10 @@ if ~isfield(cfg, "saveFullFovConvergedComparison")
 end
 cfg.saveOwnConvergedComparison = logical(cfg.saveOwnConvergedComparison);
 cfg.saveFullFovConvergedComparison = logical(cfg.saveFullFovConvergedComparison);
+if ~isfield(cfg, "metrics")
+    cfg.metrics = [];
+end
+cfg.metrics = string(cfg.metrics);
 if ~isfield(cfg, "saveHighResolutionIterationVolumes")
     cfg.saveHighResolutionIterationVolumes = true;
 end

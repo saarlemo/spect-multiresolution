@@ -8,8 +8,8 @@ cfg.outputDir = fullfile(pwd, "MultiResComparisonResults");
 % Ground truth: conventional full FOV, high-resolution OSEM.
 cfg.groundTruthIterations = 80;
 
-% Enabled metric/reference comparisons. Every method is reconstructed to
-% cfg.groundTruthIterations; these flags only control which comparisons are
+% Enabled reference comparisons. Every method is reconstructed to
+% cfg.groundTruthIterations; these flags only control reference comparisons
 % saved and plotted from the saved checkpoints.
 cfg.saveOwnConvergedComparison = true;
 cfg.saveFullFovConvergedComparison = true;
@@ -25,7 +25,8 @@ cfg.includeFullFovConvergence = true;
 % These map to options.multiResolutionScale = 1 ./ factors.
 cfg.multiResolutionVoxelFactors = [2 4 8];
 
-% Metrics are computed inside the original high-resolution FOV only.
+% Metrics are computed inside the original high-resolution FOV only. Include
+% "update_norm" here to also compare each checkpoint to its previous iteration.
 cfg.metrics = ["ssim" "rmse" "nrmse" "mae" "psnr" "corr"];
 
 % Slice export settings. Empty sliceIndex means center slice.

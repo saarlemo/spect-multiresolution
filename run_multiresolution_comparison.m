@@ -21,6 +21,7 @@ end
 baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
+[referenceMetrics, updateMetrics] = mr_compare_split_metrics(cfg.metrics);
 
 fprintf("Running full-FOV high-resolution ground truth (%d iterations)\n", cfg.groundTruthIterations);
 gtOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
@@ -40,13 +41,14 @@ results.groundTruth.options = gtOpt.param;
 results.groundTruth.highResolutionVolume = gtHigh;
 results.groundTruth.timing = gtTiming;
 
-records = [];
+records = {};
 caseVolumes = struct();
 iterationVolumes = struct();
 iterationVolumes.referenceIteration = double(cfg.groundTruthIterations);
 iterationVolumes.referenceComparisons = struct( ...
     'ownConverged', logical(cfg.saveOwnConvergedComparison), ...
-    'fullFovConverged', logical(cfg.saveFullFovConvergedComparison));
+    'fullFovConverged', logical(cfg.saveFullFovConvergedComparison), ...
+    'previousIteration', ~isempty(updateMetrics));
 iterationVolumes.highResolutionRegion = highRegion;
 iterationVolumes.full_fov.iterations = double(gtSaveIterations);
 iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations(gtPz, gtSaveIterations, baseOptions, gtOpt.param);
@@ -58,14 +60,16 @@ if cfg.includeFullFovConvergence
     fullFovCompareIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
     for iter = fullFovCompareIterations(:)'
         vol = mr_compare_get_saved_iteration_volume(iterationVolumes.full_fov.volumes, gtSaveIterations, iter);
-        if cfg.saveOwnConvergedComparison
-            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, cfg.metrics, "own_converged");
-            records = [records; rec]; %#ok<AGROW>
+        if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
+            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "own_converged");
+            records = append_metric_record(records, rec);
         end
-        if cfg.saveFullFovConvergedComparison
-            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, cfg.metrics, "full_fov_converged");
-            records = [records; rec]; %#ok<AGROW>
+        if cfg.saveFullFovConvergedComparison && ~isempty(referenceMetrics)
+            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "full_fov_converged");
+            records = append_metric_record(records, rec);
         end
+        records = append_previous_iteration_record(records, vol, iterationVolumes.full_fov.volumes, ...
+            gtSaveIterations, "full_fov", iter, NaN, updateMetrics);
     end
 end
 
@@ -89,14 +93,16 @@ results.naive.fullFovReferenceVolume = gtHigh;
 
 for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
-    if cfg.saveOwnConvergedComparison
-        rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, cfg.metrics, "own_converged");
-        records = [records; rec]; %#ok<AGROW>
+    if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
+        rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, referenceMetrics, "own_converged");
+        records = append_metric_record(records, rec);
     end
-    if cfg.saveFullFovConvergedComparison
-        rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, cfg.metrics, "full_fov_converged");
-        records = [records; rec]; %#ok<AGROW>
+    if cfg.saveFullFovConvergedComparison && ~isempty(referenceMetrics)
+        rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, referenceMetrics, "full_fov_converged");
+        records = append_metric_record(records, rec);
     end
+    records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, ...
+        methodSaveIterations, "naive", iter, NaN, updateMetrics);
     if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
     end
@@ -118,14 +124,16 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     iterationVolumes.(fieldName).fullFovReferenceVolume = gtHigh;
     for iter = cfg.comparisonIterations(:)'
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
-        if cfg.saveOwnConvergedComparison
-            rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, cfg.metrics, "own_converged");
-            records = [records; rec]; %#ok<AGROW>
+        if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
+            rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, referenceMetrics, "own_converged");
+            records = append_metric_record(records, rec);
         end
-        if cfg.saveFullFovConvergedComparison
-            rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, cfg.metrics, "full_fov_converged");
-            records = [records; rec]; %#ok<AGROW>
+        if cfg.saveFullFovConvergedComparison && ~isempty(referenceMetrics)
+            rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, referenceMetrics, "full_fov_converged");
+            records = append_metric_record(records, rec);
         end
+        records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, ...
+            methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
             if iscell(mrPz) && isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices
@@ -143,11 +151,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     results.(fieldName).fullFovReferenceVolume = gtHigh;
 end
 
-if isempty(records)
-    results.metrics = table();
-else
-    results.metrics = struct2table(records);
-end
+results.metrics = metric_records_to_table(records);
 results.metricsFile = "";
 results.iterationVolumeFile = "";
 results.resultsFile = "";
@@ -190,4 +194,63 @@ results.resultsFile = string(resultsFile);
 save(resultsFile, "results", "-v7.3");
 
 fprintf("Comparison complete. Results written to %s\n", cfg.outputDir);
+end
+
+function records = append_metric_record(records, rec)
+records{end + 1, 1} = rec;
+end
+
+function records = append_previous_iteration_record(records, currentVolume, savedVolumes, savedIterations, modelName, iteration, factor, updateMetrics)
+if isempty(updateMetrics) || iteration <= 1
+    return
+end
+
+previousIteration = iteration - 1;
+if ~any(savedIterations == previousIteration)
+    warning("mr_compare:PreviousIterationUnavailable", ...
+        "Skipping previous-iteration comparison for %s iteration %d because iteration %d was not saved.", ...
+        string(modelName), iteration, previousIteration);
+    return
+end
+
+previousVolume = mr_compare_get_saved_iteration_volume(savedVolumes, savedIterations, previousIteration);
+rec = mr_compare_update_metrics(previousVolume, currentVolume, modelName, iteration, factor, updateMetrics);
+records = append_metric_record(records, rec);
+end
+
+function metricsTable = metric_records_to_table(records)
+if isempty(records)
+    metricsTable = table();
+    return
+end
+
+allFields = strings(0, 1);
+for ii = 1:numel(records)
+    allFields = unique([allFields; string(fieldnames(records{ii}))], "stable");
+end
+
+template = struct();
+for ii = 1:numel(allFields)
+    fieldName = char(allFields(ii));
+    if is_text_record_field(fieldName)
+        template.(fieldName) = "";
+    else
+        template.(fieldName) = NaN;
+    end
+end
+
+normalizedRecords = repmat(template, numel(records), 1);
+for ii = 1:numel(records)
+    recordFields = fieldnames(records{ii});
+    for jj = 1:numel(recordFields)
+        fieldName = recordFields{jj};
+        normalizedRecords(ii).(fieldName) = records{ii}.(fieldName);
+    end
+end
+
+metricsTable = struct2table(normalizedRecords);
+end
+
+function tf = is_text_record_field(fieldName)
+tf = any(string(fieldName) == ["referenceType" "model"]);
 end

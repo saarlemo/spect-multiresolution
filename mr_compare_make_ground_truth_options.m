@@ -21,8 +21,7 @@ options.Nz = uint32(round(double(options.axial_fov) / dz));
 
 options.Niter = uint32(cfg.groundTruthIterations);
 options.save_iter = false;
-saveIterations = unique([cfg.comparisonIterations(:); cfg.groundTruthIterations]);
-saveIterations = saveIterations(saveIterations >= 1 & saveIterations <= cfg.groundTruthIterations);
+saveIterations = mr_compare_ground_truth_save_iterations(cfg);
 options.saveNIter = uint32(saveIterations(:)' - 1);
 options = set_osem_only(options);
 options.x0 = mr_compare_initial_value(options, baseOptions, "full");
