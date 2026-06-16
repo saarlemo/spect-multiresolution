@@ -25,9 +25,8 @@ cfg.includeFullFovConvergence = true;
 % These map to options.multiResolutionScale = 1 ./ factors.
 cfg.multiResolutionVoxelFactors = [2 4 8];
 
-% Metrics are computed inside the original high-resolution FOV only. Include
-% "update_norm" here to also compare each checkpoint to its previous iteration.
-cfg.metrics = ["ssim" "rmse" "nrmse" "mae" "psnr" "corr"];
+% Metrics are computed inside the original high-resolution FOV only.
+cfg.metrics = ["ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
 
 % Slice export settings. Empty sliceIndex means center slice.
 % Empty slicePlotIteration uses the largest requested comparison iteration.

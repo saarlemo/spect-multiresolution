@@ -18,7 +18,7 @@ groups = unique(timingTable.method, "stable");
 for gg = 1:numel(groups)
     rows = timingTable.method == groups(gg);
     methodTiming = sortrows(timingTable(rows, :), "iteration");
-    plot(methodTiming.iteration, methodTiming.cumulativeSeconds, "-o", ...
+    plot(methodTiming.iteration, methodTiming.cumulativeSeconds, "-", ...
         "DisplayName", timing_label(groups(gg)));
 end
 xlabel("OSEM iteration");
