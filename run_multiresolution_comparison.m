@@ -29,6 +29,7 @@ gtOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
 gtSaveIterations = mr_compare_ground_truth_save_iterations(cfg);
 gtFull = mr_compare_get_saved_iteration_volume(gtPz, gtSaveIterations, cfg.groundTruthIterations);
 [gtHigh, highRegion] = mr_compare_crop_high_resolution_region(gtFull, baseOptions, gtOpt.param);
+fullFovInitialHigh = mr_compare_crop_high_resolution_region(gtOpt.param.x0, baseOptions, gtOpt.param);
 
 timingTables = {gtTiming.iterationTiming};
 timingSummary = mr_compare_timing_summary(gtTiming);
@@ -70,7 +71,7 @@ if cfg.includeFullFovConvergence
             rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "full_fov_converged");
             records = append_metric_record(records, rec);
         end
-        records = append_previous_iteration_record(records, vol, iterationVolumes.full_fov.volumes, ...
+        records = append_previous_iteration_record(records, vol, iterationVolumes.full_fov.volumes, fullFovInitialHigh, ...
             gtSaveIterations, "full_fov", iter, NaN, updateMetrics);
     end
 end
@@ -103,7 +104,7 @@ for iter = cfg.comparisonIterations(:)'
         rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, referenceMetrics, "full_fov_converged");
         records = append_metric_record(records, rec);
     end
-    records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, ...
+    records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveOpt.param.x0, ...
         methodSaveIterations, "naive", iter, NaN, updateMetrics);
     if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
@@ -134,7 +135,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
             rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, referenceMetrics, "full_fov_converged");
             records = append_metric_record(records, rec);
         end
-        records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, ...
+        records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrOpt.param.x0, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
@@ -202,20 +203,24 @@ function records = append_metric_record(records, rec)
 records{end + 1, 1} = rec;
 end
 
-function records = append_previous_iteration_record(records, currentVolume, savedVolumes, savedIterations, modelName, iteration, factor, updateMetrics)
-if isempty(updateMetrics) || iteration <= 1
+function records = append_previous_iteration_record(records, currentVolume, savedVolumes, initialVolume, savedIterations, modelName, iteration, factor, updateMetrics)
+if isempty(updateMetrics)
     return
 end
 
-previousIteration = iteration - 1;
-if ~any(savedIterations == previousIteration)
-    warning("mr_compare:PreviousIterationUnavailable", ...
-        "Skipping previous-iteration comparison for %s iteration %d because iteration %d was not saved.", ...
-        string(modelName), iteration, previousIteration);
-    return
+if iteration <= 1
+    previousVolume = initialVolume;
+else
+    previousIteration = iteration - 1;
+    if ~any(savedIterations == previousIteration)
+        warning("mr_compare:PreviousIterationUnavailable", ...
+            "Skipping previous-iteration comparison for %s iteration %d because iteration %d was not saved.", ...
+            string(modelName), iteration, previousIteration);
+        return
+    end
+    previousVolume = mr_compare_get_saved_iteration_volume(savedVolumes, savedIterations, previousIteration);
 end
 
-previousVolume = mr_compare_get_saved_iteration_volume(savedVolumes, savedIterations, previousIteration);
 rec = mr_compare_update_metrics(previousVolume, currentVolume, modelName, iteration, factor, updateMetrics);
 records = append_metric_record(records, rec);
 end
