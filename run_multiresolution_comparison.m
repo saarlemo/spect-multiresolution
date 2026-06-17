@@ -29,7 +29,8 @@ gtOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
 gtSaveIterations = mr_compare_ground_truth_save_iterations(cfg);
 gtFull = mr_compare_get_saved_iteration_volume(gtPz, gtSaveIterations, cfg.groundTruthIterations);
 [gtHigh, highRegion] = mr_compare_crop_high_resolution_region(gtFull, baseOptions, gtOpt.param);
-fullFovInitialHigh = mr_compare_crop_high_resolution_region(gtOpt.param.x0, baseOptions, gtOpt.param);
+fullFovInitial = mr_compare_initial_volume(gtOptions, [gtOptions.Nx, gtOptions.Ny, gtOptions.Nz]);
+fullFovInitialHigh = mr_compare_crop_high_resolution_region(fullFovInitial, baseOptions, gtOptions);
 
 timingTables = {gtTiming.iterationTiming};
 timingSummary = mr_compare_timing_summary(gtTiming);
@@ -93,6 +94,8 @@ iterationVolumes.naive.fullFovReferenceVolume = gtHigh;
 results.naive.referenceVolume = naiveReference;
 results.naive.ownReferenceVolume = naiveReference;
 results.naive.fullFovReferenceVolume = gtHigh;
+naiveInitial = mr_compare_initial_volume(naiveOptions, ...
+    [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
 
 for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
@@ -104,7 +107,7 @@ for iter = cfg.comparisonIterations(:)'
         rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, referenceMetrics, "full_fov_converged");
         records = append_metric_record(records, rec);
     end
-    records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveOpt.param.x0, ...
+    records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveInitial, ...
         methodSaveIterations, "naive", iter, NaN, updateMetrics);
     if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
@@ -117,6 +120,8 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     mrOptions = mr_compare_make_multiresolution_options(baseOptions, cfg, factor);
     fieldName = sprintf("multires_%dx", factor);
     [mrPz, mrRecPar, mrOpt, mrTiming] = mr_compare_reconstruct(mrOptions, fieldName, cfg);
+    mrInitial = mr_compare_initial_volume(mrOptions, ...
+        [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
     timingTables{end + 1} = mrTiming.iterationTiming; %#ok<AGROW>
     timingSummary = [timingSummary; mr_compare_timing_summary(mrTiming)]; %#ok<AGROW>
     iterationVolumes.(fieldName).iterations = double(methodSaveIterations);
@@ -135,7 +140,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
             rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, referenceMetrics, "full_fov_converged");
             records = append_metric_record(records, rec);
         end
-        records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrOpt.param.x0, ...
+        records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;

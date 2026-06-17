@@ -4,6 +4,7 @@ function rec = mr_compare_update_metrics(previous, estimate, modelName, iteratio
 if nargin < 6 || isempty(metrics)
     metrics = ["update_norm" "relative_update_norm"];
 end
+metrics = string(metrics);
 
 previous = single(previous);
 estimate = single(estimate);
