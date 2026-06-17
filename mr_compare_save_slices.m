@@ -35,6 +35,14 @@ cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
 if ~isfield(cfg, "colormap")
     cfg.colormap = "gray";
 end
+if ~isfield(cfg, "showPlotTitles")
+    cfg.showPlotTitles = false;
+end
+cfg.showPlotTitles = logical(cfg.showPlotTitles);
+if ~isfield(cfg, "useLatexInterpreter")
+    cfg.useLatexInterpreter = true;
+end
+cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 end
 
 function plotFile = save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
@@ -46,11 +54,15 @@ end
 imagesc(img, clim);
 axis image off
 mr_compare_apply_colormap(cfg);
-colorbar
+cb = colorbar;
+mr_compare_apply_axes_text_options(cfg, gca, cb);
 name = string(name);
 iterationText = string(reconstructionIteration);
 sliceText = string(sliceIndex);
-title(plot_label(name) + " iteration " + iterationText + " slice " + sliceText);
+if cfg.showPlotTitles
+    title(plot_label(name) + " iteration " + iterationText + " slice " + sliceText, ...
+        "Interpreter", mr_compare_text_interpreter(cfg));
+end
 fileName = cfg.experimentName + "_" + plot_slug(name) + "_iter" + iterationText + "_slice.pdf";
 plotFile = string(fullfile(cfg.outputDir, fileName));
 exportgraphics(fig, plotFile, "ContentType", "vector");

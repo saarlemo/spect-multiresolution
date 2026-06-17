@@ -5,6 +5,8 @@ plotFiles = strings(0, 1);
 if isempty(metricsTable) || height(metricsTable) == 0
     return
 end
+cfg = plot_defaults(cfg);
+interpreter = mr_compare_text_interpreter(cfg);
 if ~ismember("referenceType", string(metricsTable.Properties.VariableNames))
     metricsTable.referenceType = repmat("reference", height(metricsTable), 1);
 end
@@ -50,14 +52,18 @@ for rr = 1:numel(referenceTypes)
                     "DisplayName", label);
             end
         end
-        xlabel("OSEM iteration");
-        ylabel(metric_label(metricName));
+        xlabel("OSEM iteration", "Interpreter", interpreter);
+        ylabel(metric_label(metricName), "Interpreter", interpreter);
         if use_log_y_axis(metricName)
             set(gca, "YScale", "log");
         end
         grid on
-        legend("Location", "best");
-        title(reference_label(referenceTypes(rr)) + ": " + metric_label(metricName) + " vs iteration");
+        legend("Location", "best", "Interpreter", interpreter);
+        mr_compare_apply_axes_text_options(cfg, gca);
+        if cfg.showPlotTitles
+            title(reference_label(referenceTypes(rr)) + ": " + metric_label(metricName) + " vs iteration", ...
+                "Interpreter", interpreter);
+        end
         fileName = cfg.experimentName + "_" + referenceTypes(rr) + "_" + metricName + ".pdf";
         plotFile = fullfile(cfg.outputDir, fileName);
         exportgraphics(fig, plotFile, "ContentType", "vector");
@@ -65,6 +71,17 @@ for rr = 1:numel(referenceTypes)
         close(fig);
     end
 end
+end
+
+function cfg = plot_defaults(cfg)
+if ~isfield(cfg, "showPlotTitles")
+    cfg.showPlotTitles = false;
+end
+cfg.showPlotTitles = logical(cfg.showPlotTitles);
+if ~isfield(cfg, "useLatexInterpreter")
+    cfg.useLatexInterpreter = true;
+end
+cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 end
 
 function tf = use_log_y_axis(metricName)
@@ -82,6 +99,8 @@ elseif metricName == "update_rmse"
     label = "Update RMSE";
 elseif metricName == "relative_update_rmse"
     label = "Relative update RMSE";
+elseif metricName == "cnr"
+    label = "CNR";
 else
     label = metricName;
 end

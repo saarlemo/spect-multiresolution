@@ -65,11 +65,11 @@ if cfg.includeFullFovConvergence
     for iter = fullFovCompareIterations(:)'
         vol = mr_compare_get_saved_iteration_volume(iterationVolumes.full_fov.volumes, gtSaveIterations, iter);
         if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
-            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "own_converged");
+            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "own_converged", cfg);
             records = append_metric_record(records, rec);
         end
         if cfg.saveFullFovConvergedComparison && ~isempty(referenceMetrics)
-            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "full_fov_converged");
+            rec = mr_compare_metrics(gtHigh, vol, "full_fov", iter, NaN, referenceMetrics, "full_fov_converged", cfg);
             records = append_metric_record(records, rec);
         end
         records = append_previous_iteration_record(records, vol, iterationVolumes.full_fov.volumes, fullFovInitialHigh, ...
@@ -100,11 +100,11 @@ naiveInitial = mr_compare_initial_volume(naiveOptions, ...
 for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
     if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
-        rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, referenceMetrics, "own_converged");
+        rec = mr_compare_metrics(naiveReference, vol, "naive", iter, NaN, referenceMetrics, "own_converged", cfg);
         records = append_metric_record(records, rec);
     end
     if cfg.saveFullFovConvergedComparison && ~isempty(referenceMetrics)
-        rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, referenceMetrics, "full_fov_converged");
+        rec = mr_compare_metrics(gtHigh, vol, "naive", iter, NaN, referenceMetrics, "full_fov_converged", cfg);
         records = append_metric_record(records, rec);
     end
     records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveInitial, ...
@@ -133,11 +133,11 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     for iter = cfg.comparisonIterations(:)'
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
         if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
-            rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, referenceMetrics, "own_converged");
+            rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, referenceMetrics, "own_converged", cfg);
             records = append_metric_record(records, rec);
         end
         if cfg.saveFullFovConvergedComparison && ~isempty(referenceMetrics)
-            rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, referenceMetrics, "full_fov_converged");
+            rec = mr_compare_metrics(gtHigh, mrHigh, "multiresolution", iter, factor, referenceMetrics, "full_fov_converged", cfg);
             records = append_metric_record(records, rec);
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...

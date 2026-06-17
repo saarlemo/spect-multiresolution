@@ -4,17 +4,29 @@ function plotFile = mr_compare_save_full_recon_slice(sliceData, cfg)
 if ~isfield(cfg, "colormap")
     cfg.colormap = "gray";
 end
+if ~isfield(cfg, "showPlotTitles")
+    cfg.showPlotTitles = false;
+end
+cfg.showPlotTitles = logical(cfg.showPlotTitles);
+if ~isfield(cfg, "useLatexInterpreter")
+    cfg.useLatexInterpreter = true;
+end
+cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 plotFile = string(fullfile(cfg.outputDir, cfg.experimentName + "_full_recon.pdf"));
 fig = figure("Visible", "off", "Color", "w");
 imagesc(sliceData.image, full_recon_clim(sliceData.image, cfg));
 axis image off
 mr_compare_apply_colormap(cfg);
-colorbar
+cb = colorbar;
+mr_compare_apply_axes_text_options(cfg, gca, cb);
 hold on
 rectangle("Position", sliceData.highResolutionRectangle, ...
     "EdgeColor", "r", "LineWidth", 1.5);
-title("Full FOV iteration " + string(sliceData.reconstructionIteration) ...
-    + " slice " + string(sliceData.fullFovSliceIndex));
+if cfg.showPlotTitles
+    title("Full FOV iteration " + string(sliceData.reconstructionIteration) ...
+        + " slice " + string(sliceData.fullFovSliceIndex), ...
+        "Interpreter", mr_compare_text_interpreter(cfg));
+end
 exportgraphics(fig, plotFile, "ContentType", "vector");
 close(fig);
 end

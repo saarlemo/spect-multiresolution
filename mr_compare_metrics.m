@@ -1,9 +1,13 @@
-function rec = mr_compare_metrics(reference, estimate, modelName, iteration, factor, metrics, referenceType)
+function rec = mr_compare_metrics(reference, estimate, modelName, iteration, factor, metrics, referenceType, cfg)
 %MR_COMPARE_METRICS Compute scalar image quality metrics.
 
 if nargin < 7 || isempty(referenceType)
     referenceType = "reference";
 end
+if nargin < 8 || isempty(cfg)
+    cfg = struct();
+end
+metrics = string(metrics);
 
 reference = single(reference);
 estimate = single(estimate);
@@ -49,6 +53,8 @@ for metric = metrics(:)'
             end
         case "ssim"
             rec.ssim = mr_compare_slice_ssim(reference, estimate);
+        case "cnr"
+            rec.cnr = mr_compare_cnr(reference, estimate, cfg);
     end
 end
 end

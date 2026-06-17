@@ -65,6 +65,14 @@ cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
 if ~isfield(cfg, "colormap")
     cfg.colormap = "gray";
 end
+if ~isfield(cfg, "showPlotTitles")
+    cfg.showPlotTitles = false;
+end
+cfg.showPlotTitles = logical(cfg.showPlotTitles);
+if ~isfield(cfg, "useLatexInterpreter")
+    cfg.useLatexInterpreter = true;
+end
+cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 end
 
 function caseVolumes = get_slice_volumes(results, cfg)

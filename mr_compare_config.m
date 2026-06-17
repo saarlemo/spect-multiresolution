@@ -36,7 +36,16 @@ cfg.slicePlotIteration = [];
 cfg.sliceClim = []; % [] = automatic percentile scaling, or [low high].
 cfg.shareSliceColorScale = true;
 cfg.colormap = "gray";
+cfg.showPlotTitles = false;
+cfg.useLatexInterpreter = true;
 cfg.saveSlicesForAllIterations = false;
+
+% CNR uses these masks if provided; otherwise signal/background masks are
+% derived from reference-image percentiles.
+cfg.cnrSignalMask = [];
+cfg.cnrBackgroundMask = [];
+cfg.cnrSignalPercentile = 95;
+cfg.cnrBackgroundPercentile = 50;
 
 % Use concentration-like values for assembled/full-FOV visualizations.
 % The high-resolution comparison region has the same voxel volume in all

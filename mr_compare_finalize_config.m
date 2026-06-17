@@ -83,6 +83,26 @@ cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
 if ~isfield(cfg, "colormap")
     cfg.colormap = "gray";
 end
+if ~isfield(cfg, "showPlotTitles")
+    cfg.showPlotTitles = false;
+end
+cfg.showPlotTitles = logical(cfg.showPlotTitles);
+if ~isfield(cfg, "useLatexInterpreter")
+    cfg.useLatexInterpreter = true;
+end
+cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
+if ~isfield(cfg, "cnrSignalMask")
+    cfg.cnrSignalMask = [];
+end
+if ~isfield(cfg, "cnrBackgroundMask")
+    cfg.cnrBackgroundMask = [];
+end
+if ~isfield(cfg, "cnrSignalPercentile")
+    cfg.cnrSignalPercentile = 95;
+end
+if ~isfield(cfg, "cnrBackgroundPercentile")
+    cfg.cnrBackgroundPercentile = 50;
+end
 if ~isfield(cfg, "saveHighResolutionIterationVolumes")
     cfg.saveHighResolutionIterationVolumes = true;
 end
