@@ -40,12 +40,13 @@ cfg.showPlotTitles = false;
 cfg.useLatexInterpreter = true;
 cfg.saveSlicesForAllIterations = false;
 
-% CNR uses these masks if provided; otherwise signal/background masks are
-% derived from reference-image percentiles.
+% CNR is evaluated on the full FOV. Explicit full-FOV signal/background
+% masks take precedence; otherwise cfg.cnrMask or an auto-derived maskBP is
+% used as signal, with its complement used as background.
 cfg.cnrSignalMask = [];
 cfg.cnrBackgroundMask = [];
-cfg.cnrSignalPercentile = 95;
-cfg.cnrBackgroundPercentile = 50;
+cfg.cnrMask = [];
+cfg.cnrUseMaskBP = true;
 
 % Use concentration-like values for assembled/full-FOV visualizations.
 % The high-resolution comparison region has the same voxel volume in all

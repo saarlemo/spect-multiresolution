@@ -13,6 +13,10 @@ suiteDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(suiteDir);
 addpath(suiteDir);
 addpath(genpath(fullfile(repoRoot, "source", "m-files")));
+veritonHelperDir = fullfile(repoRoot, "VeritonCT", "codex-output");
+if exist(veritonHelperDir, "dir")
+    addpath(genpath(veritonHelperDir));
+end
 
 if ~exist(cfg.outputDir, "dir")
     mkdir(cfg.outputDir);
@@ -21,7 +25,8 @@ end
 baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
-[referenceMetrics, updateMetrics] = mr_compare_split_metrics(cfg.metrics);
+[referenceMetrics, updateMetrics, fullFovMetrics] = mr_compare_split_metrics(cfg.metrics);
+[cnrContext, baseOptions] = mr_compare_prepare_cnr_context(baseOptions, cfg, fullFovMetrics);
 
 fprintf("Running full-FOV high-resolution ground truth (%d iterations)\n", cfg.groundTruthIterations);
 gtOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
@@ -42,6 +47,7 @@ results.groundTruth.recPar = gtRecPar;
 results.groundTruth.options = gtOpt.param;
 results.groundTruth.highResolutionVolume = gtHigh;
 results.groundTruth.timing = gtTiming;
+results.cnr = cnrContext;
 
 records = {};
 caseVolumes = struct();
@@ -74,6 +80,10 @@ if cfg.includeFullFovConvergence
         end
         records = append_previous_iteration_record(records, vol, iterationVolumes.full_fov.volumes, fullFovInitialHigh, ...
             gtSaveIterations, "full_fov", iter, NaN, updateMetrics);
+        if cnrContext.enabled
+            fullVol = mr_compare_get_saved_iteration_volume(gtPz, gtSaveIterations, iter);
+            records = append_full_fov_metric_record(records, fullVol, "full_fov", iter, NaN, fullFovMetrics, cnrContext);
+        end
     end
 end
 
@@ -118,6 +128,9 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     fprintf("Running multiresolution model with %dx voxels (%d iterations, saved checkpoints)\n", ...
         factor, max(methodSaveIterations));
     mrOptions = mr_compare_make_multiresolution_options(baseOptions, cfg, factor);
+    if cnrContext.enabled
+        mrOptions.storeMultiResolution = true;
+    end
     fieldName = sprintf("multires_%dx", factor);
     [mrPz, mrRecPar, mrOpt, mrTiming] = mr_compare_reconstruct(mrOptions, fieldName, cfg);
     mrInitial = mr_compare_initial_volume(mrOptions, ...
@@ -142,10 +155,19 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
+        if cnrContext.enabled
+            mrFull = mr_compare_assemble_multiresolution_volume( ...
+                mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
+                mrOpt.param, cfg.visualizeAsConcentration);
+            records = append_full_fov_metric_record(records, mrFull, "multiresolution", iter, factor, ...
+                fullFovMetrics, cnrContext);
+        end
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
             if iscell(mrPz) && isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices
-                assembled = mr_compare_assemble_multiresolution_volume(mrPz, mrOpt.param, cfg.visualizeAsConcentration);
+                assembled = mr_compare_assemble_multiresolution_volume( ...
+                    mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
+                    mrOpt.param, cfg.visualizeAsConcentration);
                 caseVolumes.(sprintf("multires_%dx_full", factor)) = assembled;
             end
         end
@@ -227,6 +249,15 @@ else
 end
 
 rec = mr_compare_update_metrics(previousVolume, currentVolume, modelName, iteration, factor, updateMetrics);
+records = append_metric_record(records, rec);
+end
+
+function records = append_full_fov_metric_record(records, volume, modelName, iteration, factor, fullFovMetrics, context)
+if isempty(fullFovMetrics) || ~isfield(context, "enabled") || ~context.enabled
+    return
+end
+
+rec = mr_compare_full_fov_metrics(volume, modelName, iteration, factor, fullFovMetrics, context.metricConfig);
 records = append_metric_record(records, rec);
 end
 

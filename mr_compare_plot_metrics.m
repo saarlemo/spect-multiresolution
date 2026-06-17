@@ -114,6 +114,8 @@ elseif referenceType == "full_fov_converged"
     label = "Full-FOV converged reference";
 elseif referenceType == "previous_iteration"
     label = "Previous iteration";
+elseif referenceType == "full_fov_cnr"
+    label = "Full-FOV CNR";
 else
     label = strrep(referenceType, "_", " ");
 end

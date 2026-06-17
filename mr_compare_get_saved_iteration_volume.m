@@ -12,7 +12,7 @@ if isempty(position)
 end
 
 if iscell(pz)
-    volume = squeeze(pz{1});
+    volume = mr_compare_get_saved_iteration_volume(pz{1}, savedIterations, iterationNumber);
     return
 end
 

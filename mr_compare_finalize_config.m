@@ -97,12 +97,13 @@ end
 if ~isfield(cfg, "cnrBackgroundMask")
     cfg.cnrBackgroundMask = [];
 end
-if ~isfield(cfg, "cnrSignalPercentile")
-    cfg.cnrSignalPercentile = 95;
+if ~isfield(cfg, "cnrMask")
+    cfg.cnrMask = [];
 end
-if ~isfield(cfg, "cnrBackgroundPercentile")
-    cfg.cnrBackgroundPercentile = 50;
+if ~isfield(cfg, "cnrUseMaskBP")
+    cfg.cnrUseMaskBP = true;
 end
+cfg.cnrUseMaskBP = logical(cfg.cnrUseMaskBP);
 if ~isfield(cfg, "saveHighResolutionIterationVolumes")
     cfg.saveHighResolutionIterationVolumes = true;
 end
