@@ -2,7 +2,7 @@ function pzIteration = mr_compare_get_saved_multiresolution_cell(pz, savedIterat
 %MR_COMPARE_GET_SAVED_MULTIRESOLUTION_CELL Extract one checkpoint from each MR cell.
 
 if ~iscell(pz)
-    error("Multiresolution CNR requires storeMultiResolution output as a cell array.");
+    error("Stored multiresolution checkpoints require a cell-array reconstruction output.");
 end
 
 pzIteration = cell(size(pz));

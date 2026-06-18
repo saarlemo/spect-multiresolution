@@ -128,7 +128,9 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     fprintf("Running multiresolution model with %dx voxels (%d iterations, saved checkpoints)\n", ...
         factor, max(methodSaveIterations));
     mrOptions = mr_compare_make_multiresolution_options(baseOptions, cfg, factor);
-    if cnrContext.enabled
+    storeFullMrVolumes = cnrContext.enabled ...
+        || (isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices);
+    if storeFullMrVolumes
         mrOptions.storeMultiResolution = true;
     end
     fieldName = sprintf("multires_%dx", factor);
