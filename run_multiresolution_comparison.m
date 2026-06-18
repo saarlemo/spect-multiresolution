@@ -48,6 +48,7 @@ results.groundTruth.options = gtOpt.param;
 results.groundTruth.highResolutionVolume = gtHigh;
 results.groundTruth.timing = gtTiming;
 results.cnr = cnrContext;
+results.fullMultiresReconSlices = struct();
 
 records = {};
 caseVolumes = struct();
@@ -146,6 +147,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     iterationVolumes.(fieldName).ownReferenceVolume = mrReference;
     iterationVolumes.(fieldName).fullFovReferenceVolume = gtHigh;
     for iter = cfg.comparisonIterations(:)'
+        mrFull = [];
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
         if cfg.saveOwnConvergedComparison && ~isempty(referenceMetrics)
             rec = mr_compare_metrics(mrReference, mrHigh, "multiresolution", iter, factor, referenceMetrics, "own_converged", cfg);
@@ -166,11 +168,14 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
         end
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
-            if iscell(mrPz) && isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices
-                assembled = mr_compare_assemble_multiresolution_volume( ...
-                    mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
-                    mrOpt.param, cfg.visualizeAsConcentration);
-                caseVolumes.(sprintf("multires_%dx_full", factor)) = assembled;
+            if storeFullMrVolumes
+                if isempty(mrFull)
+                    mrFull = mr_compare_assemble_multiresolution_volume( ...
+                        mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
+                        mrOpt.param, cfg.visualizeAsConcentration);
+                end
+                results.fullMultiresReconSlices.(fieldName) = mr_compare_full_recon_slice( ...
+                    mrFull, highRegion, cfg, iter);
             end
         end
     end

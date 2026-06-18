@@ -26,7 +26,7 @@ for gg = 1:numel(groups)
     plot(methodTiming.iteration, methodTiming.cumulativeSeconds, "-", ...
         "DisplayName", timing_label(groups(gg)));
 end
-xlabel("OSEM iteration", "Interpreter", interpreter);
+xlabel("Iteration", "Interpreter", interpreter);
 ylabel("Cumulative elapsed time (s)", "Interpreter", interpreter);
 grid on
 legend("Location", "best", "Interpreter", interpreter);

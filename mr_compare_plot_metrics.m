@@ -52,7 +52,7 @@ for rr = 1:numel(referenceTypes)
                     "DisplayName", label);
             end
         end
-        xlabel("OSEM iteration", "Interpreter", interpreter);
+        xlabel("Iteration", "Interpreter", interpreter);
         ylabel(metric_label(metricName), "Interpreter", interpreter);
         if use_log_y_axis(metricName)
             set(gca, "YScale", "log");
@@ -101,6 +101,8 @@ elseif metricName == "relative_update_rmse"
     label = "Relative update RMSE";
 elseif metricName == "cnr"
     label = "CNR";
+elseif metricName == "ssim"
+    label = "SSIM";
 else
     label = metricName;
 end

@@ -53,8 +53,8 @@ cfg.cnrUseMaskBP = true;
 % models, so this mainly matters for whole multiresolution visual checks.
 cfg.visualizeAsConcentration = true;
 
-% The main comparison uses only the high-resolution part of multiresolution
-% reconstructions. Enable this only for diagnostic full-FOV context plots.
+% CNR automatically saves full-FOV multiresolution context plots. Enable
+% this to save those plots even when CNR is not selected.
 cfg.saveFullMultiresolutionSlices = false;
 
 % OMEGA's saveNIter is zero-based. The suite converts the one-based

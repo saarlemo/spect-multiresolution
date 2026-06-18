@@ -33,6 +33,20 @@ plotFiles.fullRecon = "";
 if isfield(results, "fullReconSlice")
     plotFiles.fullRecon = mr_compare_save_full_recon_slice(results.fullReconSlice, cfg);
 end
+plotFiles.fullMultiresRecon = strings(0, 1);
+if isfield(results, "fullMultiresReconSlices")
+    names = fieldnames(results.fullMultiresReconSlices);
+    for ii = 1:numel(names)
+        name = string(names{ii});
+        plotFiles.fullMultiresRecon(end + 1, 1) = mr_compare_save_full_recon_slice( ...
+            results.fullMultiresReconSlices.(names{ii}), cfg, name + "_full_recon", ...
+            multires_full_recon_label(name));
+    end
+end
+end
+
+function label = multires_full_recon_label(name)
+label = "MR " + extractAfter(name, "multires_") + " full FOV";
 end
 
 function results = load_results(resultsInput)
