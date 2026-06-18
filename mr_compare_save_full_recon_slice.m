@@ -21,7 +21,7 @@ end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 plotFile = string(fullfile(cfg.outputDir, cfg.experimentName + "_" + string(fileStem) + ".pdf"));
 fig = figure("Visible", "off", "Color", "w");
-imagesc(sliceData.image);
+imagesc(sliceData.image, full_recon_clim(sliceData.image, cfg));
 axis image off
 mr_compare_apply_colormap(cfg);
 cb = colorbar;
@@ -36,4 +36,10 @@ if cfg.showPlotTitles
 end
 exportgraphics(fig, plotFile, "ContentType", "vector");
 close(fig);
+end
+
+function clim = full_recon_clim(img, cfg)
+% Keep the context plot independent from cropped comparison color limits.
+cfg.sliceClim = [];
+clim = mr_compare_slice_clim(img, cfg);
 end
