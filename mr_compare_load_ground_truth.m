@@ -5,6 +5,7 @@ reference = struct( ...
     "enabled", false, ...
     "sourceFile", "", ...
     "variableName", "", ...
+    "sourceGrid", [], ...
     "fullVolume", [], ...
     "highResolutionVolume", [], ...
     "highResolutionRegion", []);
@@ -24,6 +25,7 @@ end
 reference.enabled = true;
 reference.sourceFile = fileName;
 reference.variableName = variableName;
+reference.sourceGrid = sourceGrid;
 reference.fullVolume = fullVolume;
 reference.highResolutionVolume = highVolume;
 reference.highResolutionRegion = highRegion;
@@ -62,15 +64,15 @@ fullSize = double([fullParam.Nx, fullParam.Ny, fullParam.Nz]);
 highSize = double([highParam.NxOrig, highParam.NyOrig, highParam.NzOrig]);
 highRegion = mr_compare_high_resolution_region(highParam, fullParam);
 
-if isequal(size(volume), fullSize) || numel(volume) == prod(fullSize)
+if ~isempty(sourceGrid)
+    fullVolume = resample_to_full_grid(volume, sourceGrid, fullParam, cfg);
+    [highVolume, highRegion] = mr_compare_crop_high_resolution_region(fullVolume, highParam, fullParam);
+elseif isequal(size(volume), fullSize) || numel(volume) == prod(fullSize)
     fullVolume = reshape(volume, fullSize);
     [highVolume, highRegion] = mr_compare_crop_high_resolution_region(fullVolume, highParam, fullParam);
 elseif isequal(size(volume), highSize) || numel(volume) == prod(highSize)
     fullVolume = [];
     highVolume = reshape(volume, highSize);
-elseif ~isempty(sourceGrid)
-    fullVolume = resample_to_full_grid(volume, sourceGrid, fullParam, cfg);
-    [highVolume, highRegion] = mr_compare_crop_high_resolution_region(fullVolume, highParam, fullParam);
 else
     error("Ground-truth volume size [%s] does not match full-FOV size [%s] or high-resolution ROI size [%s].", ...
         num2str(size(volume)), num2str(fullSize), num2str(highSize));
