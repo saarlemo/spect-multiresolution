@@ -74,6 +74,18 @@ end
 if ~isfield(cfg, "groundTruthVariable")
     cfg.groundTruthVariable = "";
 end
+if ~isfield(cfg, "groundTruthInterpolation")
+    cfg.groundTruthInterpolation = "linear";
+end
+cfg.groundTruthInterpolation = validatestring( ...
+    char(cfg.groundTruthInterpolation), ["linear" "nearest" "cubic" "makima" "spline"]);
+if ~isfield(cfg, "groundTruthFillValue")
+    cfg.groundTruthFillValue = 0;
+end
+if ~isscalar(cfg.groundTruthFillValue) || ~isfinite(double(cfg.groundTruthFillValue))
+    error("cfg.groundTruthFillValue must be a finite scalar.");
+end
+cfg.groundTruthFillValue = single(cfg.groundTruthFillValue);
 if ~isfield(cfg, "saveAttenuationMap")
     cfg.saveAttenuationMap = false;
 end

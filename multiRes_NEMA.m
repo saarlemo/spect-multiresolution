@@ -24,8 +24,8 @@ cfg.optionsFactory = @NEMA_veriton_options;
 cfg.metrics = ["ssim", "update_norm"];
 
 % True-reference MAT file for SSIM/RMSE-style metrics. For the experimental
-% phantom, set cfg.saveAttenuationMap = true first to save an aligned CT
-% template, edit that MAT file into activity values, then use it here.
+% phantom, set cfg.saveAttenuationMap = true first to save a scanner-grid
+% aligned CT template, edit that MAT file into activity values, then use it here.
 cfg.groundTruthFile = "";
 cfg.groundTruthVariable = "";
 cfg.saveAttenuationMap = false;

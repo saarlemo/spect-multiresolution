@@ -15,6 +15,8 @@ cfg.groundTruthIterations = cfg.reconstructionIterations; % Legacy alias.
 % first numeric array in the MAT file.
 cfg.groundTruthFile = "";
 cfg.groundTruthVariable = "";
+cfg.groundTruthInterpolation = "linear";
+cfg.groundTruthFillValue = 0;
 
 % Optional experimental-phantom helper: save the aligned attenuation map so
 % it can be edited into an activity ground-truth MAT file.
