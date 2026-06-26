@@ -16,7 +16,7 @@ cfg = mr_compare_config();
 cfg.outputDir = fullfile(repoRoot, "MultiResResults_XCAT");
 cfg.experimentName = "XCAT";
 
-% The Veriton options are copied into mr_compare_veriton_options.m.
+% The Veriton options are copied into XCAT_veriton_options.m.
 % To use another Veriton acquisition, edit the fpath/fpathCT defaults there
 % or override the factory here.
 cfg.optionsFactory = @XCAT_veriton_options;

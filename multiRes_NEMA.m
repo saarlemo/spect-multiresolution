@@ -16,7 +16,7 @@ cfg = mr_compare_config();
 cfg.outputDir = fullfile(repoRoot, "MultiResResults_NEMA");
 cfg.experimentName = "NEMA";
 
-% The Veriton options are copied into mr_compare_veriton_options.m.
+% The Veriton options are copied into NEMA_veriton_options.m.
 % To use another Veriton acquisition, edit the fpath/fpathCT defaults there
 % or override the factory here.
 cfg.optionsFactory = @NEMA_veriton_options;

@@ -1,4 +1,4 @@
-function options = mr_compare_veriton_options(varargin)
+function options = XCAT_veriton_options(varargin)
 %MR_COMPARE_VERITON_OPTIONS Prepared Veriton-CT SPECT options for the suite.
 %
 % This is a suite-local copy of the relevant SPECT_main_Veriton.m settings.
@@ -21,7 +21,14 @@ suiteDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(suiteDir);
 addpath(suiteDir);
 addpath(genpath(fullfile(repoRoot, "source", "m-files")));
-addpath(genpath(fullfile(repoRoot, "VeritonCT", "codex-output")));
+localVeritonHelperDir = fullfile(repoRoot, "VeritonCT", "codex-output");
+externalVeritonHelperDir = fullfile(fileparts(repoRoot), "VeritonCT", "codex-output");
+if exist(localVeritonHelperDir, "dir")
+    addpath(genpath(localVeritonHelperDir));
+end
+if exist(externalVeritonHelperDir, "dir")
+    addpath(genpath(externalVeritonHelperDir));
+end
 
 if ismac
     path0 = "/Users";
