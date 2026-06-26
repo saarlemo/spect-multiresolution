@@ -1,5 +1,5 @@
 function options = mr_compare_make_ground_truth_options(baseOptions, cfg)
-%MR_COMPARE_MAKE_GROUND_TRUTH_OPTIONS Conventional full-FOV high-res model.
+%MR_COMPARE_MAKE_GROUND_TRUTH_OPTIONS Conventional full-FOV high-res geometry.
 
 options = baseOptions;
 options.useEFOV = false;

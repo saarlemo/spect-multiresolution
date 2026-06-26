@@ -6,7 +6,7 @@ sliceFiles = strings(0, 1);
 sliceDim = cfg.sliceDimension;
 sliceIndex = cfg.sliceIndex;
 if isempty(sliceIndex)
-    sliceIndex = round(size(gtHigh, sliceDim) / 2);
+    sliceIndex = round(reference_size(gtHigh, caseVolumes, sliceDim) / 2);
 end
 
 caseNames = fieldnames(caseVolumes);
@@ -15,7 +15,9 @@ if cfg.shareSliceColorScale
     sharedClim = shared_slice_clim(gtHigh, caseVolumes, cfg);
 end
 
-sliceFiles(end + 1, 1) = save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, sharedClim, cfg, cfg.groundTruthIterations);
+if ~isempty(gtHigh)
+    sliceFiles(end + 1, 1) = save_one(gtHigh, "ground_truth_highres", sliceDim, sliceIndex, sharedClim, cfg, "reference");
+end
 for ii = 1:numel(caseNames)
     name = caseNames{ii};
     vol = caseVolumes.(name);
@@ -70,12 +72,27 @@ close(fig);
 end
 
 function clim = shared_slice_clim(gtHigh, caseVolumes, cfg)
-allValues = double(gtHigh(:));
+allValues = [];
+if ~isempty(gtHigh)
+    allValues = double(gtHigh(:));
+end
 caseNames = fieldnames(caseVolumes);
 for ii = 1:numel(caseNames)
     allValues = [allValues; double(caseVolumes.(caseNames{ii})(:))]; %#ok<AGROW>
 end
 clim = mr_compare_slice_clim(allValues, cfg);
+end
+
+function value = reference_size(gtHigh, caseVolumes, sliceDim)
+if ~isempty(gtHigh)
+    value = size(gtHigh, sliceDim);
+    return
+end
+caseNames = fieldnames(caseVolumes);
+if isempty(caseNames)
+    error("No volumes are available for slice plotting.");
+end
+value = size(caseVolumes.(caseNames{1}), sliceDim);
 end
 
 function label = plot_label(name)

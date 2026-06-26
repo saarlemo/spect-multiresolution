@@ -5,21 +5,29 @@ cfg.optionsFactory = @mr_compare_veriton_options;
 
 cfg.outputDir = fullfile(pwd, "MultiResComparisonResults");
 
-% Ground truth: conventional full FOV, high-resolution OSEM.
-cfg.groundTruthIterations = 80;
+% Number of iterations to run for each reconstructed comparison method.
+cfg.reconstructionIterations = 80;
+cfg.groundTruthIterations = cfg.reconstructionIterations; % Legacy alias.
 
-% Enabled reference comparisons. Every method is reconstructed to
-% cfg.groundTruthIterations; these flags only control reference comparisons
-% saved and plotted from the saved checkpoints.
-cfg.saveOwnConvergedComparison = true;
-cfg.saveFullFovConvergedComparison = true;
+% True reference image for reference metrics such as SSIM/RMSE/NRMSE.
+% The MAT variable may be a full-FOV high-resolution volume or only the
+% high-resolution ROI. Leave groundTruthVariable empty to auto-detect the
+% first numeric array in the MAT file.
+cfg.groundTruthFile = "";
+cfg.groundTruthVariable = "";
+
+% Optional experimental-phantom helper: save the aligned attenuation map so
+% it can be edited into an activity ground-truth MAT file.
+cfg.saveAttenuationMap = false;
+cfg.attenuationMapFile = "";
+cfg.stopAfterSavingAttenuationMap = false;
 
 % Checkpoints for truncated-FOV and multiresolution comparisons.
 cfg.comparisonIterations = [1 2 4 8 16 32];
 
-% Also compare the full-FOV high-resolution reconstruction at these
-% checkpoints against cfg.groundTruthIterations.
-cfg.includeFullFovConvergence = true;
+% Legacy option retained for old scripts. The suite no longer reconstructs
+% a full-FOV converged image as a reference.
+cfg.includeFullFovConvergence = false;
 
 % Multiresolution voxel sizes relative to the high-resolution voxel.
 % These map to options.multiResolutionScale = 1 ./ factors.

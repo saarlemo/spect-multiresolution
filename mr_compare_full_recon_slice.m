@@ -32,7 +32,7 @@ sliceData.highResolutionRectangle = high_resolution_rectangle(highRegion, sliceD
 sliceData.sliceDimension = sliceDim;
 sliceData.highResolutionSliceIndex = highSliceIndex;
 sliceData.fullFovSliceIndex = fullSliceIndex;
-sliceData.reconstructionIteration = double(reconstructionIteration);
+sliceData.reconstructionIteration = reconstructionIteration;
 end
 
 function rect = high_resolution_rectangle(highRegion, sliceDim)

@@ -110,7 +110,9 @@ end
 
 function label = reference_label(referenceType)
 referenceType = string(referenceType);
-if referenceType == "own_converged"
+if referenceType == "true_ground_truth"
+    label = "True ground truth";
+elseif referenceType == "own_converged"
     label = "Own converged reference";
 elseif referenceType == "full_fov_converged"
     label = "Full-FOV converged reference";

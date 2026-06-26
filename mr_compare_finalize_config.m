@@ -1,19 +1,29 @@
 function cfg = mr_compare_finalize_config(cfg)
 %MR_COMPARE_FINALIZE_CONFIG Normalize comparison-suite configuration.
 
+if ~isfield(cfg, "comparisonIterations")
+    cfg.comparisonIterations = [];
+end
 cfg.comparisonIterations = unique(double(cfg.comparisonIterations(:)'));
 cfg.comparisonIterations = cfg.comparisonIterations(cfg.comparisonIterations >= 1);
 if isempty(cfg.comparisonIterations)
     error("cfg.comparisonIterations must contain at least one positive iteration.");
 end
 
-cfg.groundTruthIterations = double(cfg.groundTruthIterations);
+if isfield(cfg, "reconstructionIterations") && ~isempty(cfg.reconstructionIterations)
+    cfg.groundTruthIterations = double(cfg.reconstructionIterations);
+elseif isfield(cfg, "groundTruthIterations") && ~isempty(cfg.groundTruthIterations)
+    cfg.groundTruthIterations = double(cfg.groundTruthIterations);
+else
+    cfg.groundTruthIterations = 80;
+end
+cfg.reconstructionIterations = cfg.groundTruthIterations;
 if cfg.groundTruthIterations < 1
-    error("cfg.groundTruthIterations must be positive.");
+    error("cfg.reconstructionIterations must be positive.");
 end
 if any(cfg.comparisonIterations > cfg.groundTruthIterations)
     warning("mr_compare:ComparisonIterationsClamped", ...
-        "Ignoring cfg.comparisonIterations above cfg.groundTruthIterations (%d).", ...
+        "Ignoring cfg.comparisonIterations above cfg.reconstructionIterations (%d).", ...
         cfg.groundTruthIterations);
     cfg.comparisonIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
 end
@@ -40,35 +50,41 @@ end
 cfg.slicePlotIteration = round(cfg.slicePlotIteration);
 if cfg.slicePlotIteration > cfg.groundTruthIterations
     warning("mr_compare:SlicePlotIterationClamped", ...
-        "cfg.slicePlotIteration (%d) exceeds cfg.groundTruthIterations (%d); using cfg.groundTruthIterations for slice plots.", ...
+        "cfg.slicePlotIteration (%d) exceeds cfg.reconstructionIterations (%d); using cfg.reconstructionIterations for slice plots.", ...
         cfg.slicePlotIteration, cfg.groundTruthIterations);
     cfg.slicePlotIteration = cfg.groundTruthIterations;
 end
 cfg.comparisonIterations = unique([cfg.comparisonIterations cfg.slicePlotIteration]);
 
 if ~isfield(cfg, "includeFullFovConvergence")
-    cfg.includeFullFovConvergence = true;
+    cfg.includeFullFovConvergence = false;
 end
-legacyCompareToOwn = [];
-if isfield(cfg, "compareToOwnConvergedReference")
-    legacyCompareToOwn = logical(cfg.compareToOwnConvergedReference);
-end
+cfg.includeFullFovConvergence = false;
 if ~isfield(cfg, "saveOwnConvergedComparison")
-    if isempty(legacyCompareToOwn)
-        cfg.saveOwnConvergedComparison = true;
-    else
-        cfg.saveOwnConvergedComparison = legacyCompareToOwn;
-    end
+    cfg.saveOwnConvergedComparison = false;
 end
 if ~isfield(cfg, "saveFullFovConvergedComparison")
-    if isempty(legacyCompareToOwn)
-        cfg.saveFullFovConvergedComparison = true;
-    else
-        cfg.saveFullFovConvergedComparison = ~legacyCompareToOwn;
-    end
+    cfg.saveFullFovConvergedComparison = false;
 end
-cfg.saveOwnConvergedComparison = logical(cfg.saveOwnConvergedComparison);
-cfg.saveFullFovConvergedComparison = logical(cfg.saveFullFovConvergedComparison);
+cfg.saveOwnConvergedComparison = false;
+cfg.saveFullFovConvergedComparison = false;
+if ~isfield(cfg, "groundTruthFile")
+    cfg.groundTruthFile = "";
+end
+if ~isfield(cfg, "groundTruthVariable")
+    cfg.groundTruthVariable = "";
+end
+if ~isfield(cfg, "saveAttenuationMap")
+    cfg.saveAttenuationMap = false;
+end
+cfg.saveAttenuationMap = logical(cfg.saveAttenuationMap);
+if ~isfield(cfg, "attenuationMapFile")
+    cfg.attenuationMapFile = "";
+end
+if ~isfield(cfg, "stopAfterSavingAttenuationMap")
+    cfg.stopAfterSavingAttenuationMap = false;
+end
+cfg.stopAfterSavingAttenuationMap = logical(cfg.stopAfterSavingAttenuationMap);
 if ~isfield(cfg, "metrics")
     cfg.metrics = [];
 end

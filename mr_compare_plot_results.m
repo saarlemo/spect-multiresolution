@@ -28,10 +28,16 @@ if isfield(cfg, "logIterationTiming") && cfg.logIterationTiming ...
 end
 
 caseVolumes = get_slice_volumes(results, cfg);
-plotFiles.slices = mr_compare_save_slices(results.groundTruth.highResolutionVolume, caseVolumes, cfg);
+referenceHigh = [];
+if isfield(results, "groundTruth") && isfield(results.groundTruth, "enabled") ...
+        && results.groundTruth.enabled && isfield(results.groundTruth, "highResolutionVolume")
+    referenceHigh = results.groundTruth.highResolutionVolume;
+end
+plotFiles.slices = mr_compare_save_slices(referenceHigh, caseVolumes, cfg);
 plotFiles.fullRecon = "";
 if isfield(results, "fullReconSlice")
-    plotFiles.fullRecon = mr_compare_save_full_recon_slice(results.fullReconSlice, cfg);
+    plotFiles.fullRecon = mr_compare_save_full_recon_slice(results.fullReconSlice, cfg, "full_recon", ...
+        "Ground truth full FOV");
 end
 plotFiles.fullMultiresRecon = strings(0, 1);
 if isfield(results, "fullMultiresReconSlices")
@@ -108,10 +114,10 @@ loaded = load(results.iterationVolumeFile, "iterationVolumes");
 iterationVolumes = loaded.iterationVolumes;
 try
     caseVolumes = struct();
-    caseVolumes.full_fov = mr_compare_get_saved_iteration_volume( ...
-        iterationVolumes.full_fov.volumes, iterationVolumes.full_fov.iterations, cfg.slicePlotIteration);
-    caseVolumes.naive = mr_compare_get_saved_iteration_volume( ...
-        iterationVolumes.naive.volumes, iterationVolumes.naive.iterations, cfg.slicePlotIteration);
+    if isfield(iterationVolumes, "naive")
+        caseVolumes.naive = mr_compare_get_saved_iteration_volume( ...
+            iterationVolumes.naive.volumes, iterationVolumes.naive.iterations, cfg.slicePlotIteration);
+    end
 
     names = fieldnames(iterationVolumes);
     for ii = 1:numel(names)

@@ -23,12 +23,17 @@ cfg.optionsFactory = @NEMA_veriton_options;
 
 cfg.metrics = ["ssim", "update_norm"];
 
-% Ground truth and comparison checkpoints.
-cfg.groundTruthIterations = 16; %256;
-cfg.saveOwnConvergedComparison = true;
-cfg.saveFullFovConvergedComparison = true;
+% True-reference MAT file for SSIM/RMSE-style metrics. For the experimental
+% phantom, set cfg.saveAttenuationMap = true first to save an aligned CT
+% template, edit that MAT file into activity values, then use it here.
+cfg.groundTruthFile = "";
+cfg.groundTruthVariable = "";
+cfg.saveAttenuationMap = false;
+cfg.stopAfterSavingAttenuationMap = false;
+
+% Reconstruction and comparison checkpoints.
+cfg.reconstructionIterations = 16; %256;
 cfg.comparisonIterations = [1 2 3 4 6 8 12 16];% 24 32 48 64 96 128 192 256];
-cfg.includeFullFovConvergence = true;
 cfg.multiResolutionVoxelFactors = [1 2 4 8];
 cfg.useSaveNIter = true;
 

@@ -1,5 +1,5 @@
 function plotFile = mr_compare_save_full_recon_slice(sliceData, cfg, fileStem, titleLabel)
-%MR_COMPARE_SAVE_FULL_RECON_SLICE Save full-FOV reconstruction context plot.
+%MR_COMPARE_SAVE_FULL_RECON_SLICE Save a full-FOV context plot.
 
 if nargin < 3 || strlength(string(fileStem)) == 0
     fileStem = "full_recon";
