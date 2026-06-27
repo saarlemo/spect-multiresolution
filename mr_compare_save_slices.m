@@ -71,7 +71,7 @@ if cfg.showPlotTitles
 end
 fileName = cfg.experimentName + "_" + plot_slug(name) + "_iter" + iterationText + "_slice.pdf";
 plotFile = string(fullfile(cfg.outputDir, fileName));
-mr_compare_export_figure(fig, plotFile);
+mr_compare_export_slice_figure(fig, plotFile);
 close(fig);
 end
 

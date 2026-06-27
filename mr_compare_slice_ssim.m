@@ -1,24 +1,27 @@
 function value = mr_compare_slice_ssim(reference, estimate)
-%MR_COMPARE_SLICE_SSIM Mean axial SSIM, with NaN fallback if unavailable.
+%MR_COMPARE_SLICE_SSIM MATLAB SSIM for reconstruction volumes.
 
 if exist("ssim", "file") ~= 2
+    error("mr_compare:SSIMUnavailable", ...
+        "MATLAB's ssim function is required for SSIM metrics.");
+end
+
+reference = single(reference);
+estimate = single(estimate);
+finiteMask = isfinite(reference) & isfinite(estimate);
+if ~any(finiteMask(:))
     value = NaN;
     return
 end
 
-nz = size(reference, 3);
-values = NaN(nz, 1);
-for zz = 1:nz
-    ref = reference(:, :, zz);
-    est = estimate(:, :, zz);
-    if all(ref(:) == ref(1)) && all(est(:) == est(1))
-        continue
-    end
-    try
-        values(zz) = ssim(est, ref);
-    catch
-        values(zz) = NaN;
-    end
+rangeValues = [double(reference(finiteMask)); double(estimate(finiteMask))];
+dynamicRange = max(rangeValues) - min(rangeValues);
+if ~isfinite(dynamicRange) || dynamicRange <= 0
+    value = double(isequal(reference, estimate));
+    return
 end
-value = mean(values, "omitnan");
+
+reference(~isfinite(reference)) = 0;
+estimate(~isfinite(estimate)) = 0;
+value = ssim(estimate, reference, "DynamicRange", dynamicRange);
 end

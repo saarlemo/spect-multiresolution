@@ -38,7 +38,7 @@ if cfg.showPlotTitles
         + " slice " + string(sliceData.fullFovSliceIndex), ...
         "Interpreter", mr_compare_text_interpreter(cfg));
 end
-mr_compare_export_figure(fig, plotFile);
+mr_compare_export_slice_figure(fig, plotFile);
 close(fig);
 end
 
