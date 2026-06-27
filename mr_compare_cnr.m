@@ -2,9 +2,8 @@ function value = mr_compare_cnr(reference, estimate, cfg)
 %MR_COMPARE_CNR Contrast-to-noise ratio from signal/background ROIs.
 %
 % CNR is computed as abs(mean(signal) - mean(background)) / std(background)
-% using estimate values. Because this suite usually compares cropped
-% high-resolution regions, both cfg.cnrSignalMask and cfg.cnrBackgroundMask
-% must be supplied in the compared volume space.
+% using estimate values. cfg.cnrSignalMask and cfg.cnrBackgroundMask are
+% internal high-resolution ROI masks loaded from cfg.groundTruthFile.
 
 if nargin < 3 || isempty(cfg)
     cfg = struct();

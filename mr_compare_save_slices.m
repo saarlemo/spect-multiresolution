@@ -98,6 +98,10 @@ end
 function label = plot_label(name)
 if name == "naive"
     label = "Truncated FOV";
+elseif name == "full_fov"
+    label = "Full FOV";
+elseif startsWith(name, "multires_")
+    label = "MR " + extractAfter(name, "multires_");
 else
     label = strrep(name, "_", " ");
 end

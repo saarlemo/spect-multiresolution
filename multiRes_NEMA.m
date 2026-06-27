@@ -1,6 +1,6 @@
 %% Main script for Veriton multiresolution vs naive truncation comparison
 % This script is ready to run from the repository root or from this folder.
-% It creates a full-FOV high-resolution OSEM reference, naive truncated OSEM,
+% It creates full-FOV high-resolution OSEM, naive truncated OSEM,
 % and multiresolution OSEM reconstructions with 2x, 4x, and 8x voxels.
 
 clear
@@ -36,9 +36,6 @@ cfg.reconstructionIterations = 16; %256;
 cfg.comparisonIterations = [1 2 3 4 6 8 12 16];% 24 32 48 64 96 128 192 256];
 cfg.multiResolutionVoxelFactors = [1 2 4 8];
 cfg.useSaveNIter = true;
-
-% Main comparison is always against the high-resolution region only.
-cfg.saveFullMultiresolutionSlices = false;
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
 % Example: cfg.sliceClim = [0 700];

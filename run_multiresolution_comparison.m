@@ -25,7 +25,8 @@ end
 baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
-[referenceMetrics, updateMetrics, fullFovMetrics] = mr_compare_split_metrics(cfg.metrics);
+[referenceMetrics, updateMetrics] = mr_compare_split_metrics(cfg.metrics);
+ownConvergedMetrics = referenceMetrics(lower(referenceMetrics) == "ssim");
 fullFovOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
 highRegion = mr_compare_high_resolution_region(baseOptions, fullFovOptions);
 attenuationMapFile = mr_compare_save_attenuation_map(baseOptions, cfg, fullFovOptions, highRegion);
@@ -44,7 +45,7 @@ elseif ~isempty(referenceMetrics)
     error("Reference metrics %s require cfg.groundTruthFile. The suite no longer reconstructs a full-FOV converged reference.", ...
         strjoin(string(referenceMetrics), ", "));
 end
-[cnrContext, baseOptions] = mr_compare_prepare_cnr_context(baseOptions, cfg, fullFovMetrics);
+[cnrContext, metricConfig] = mr_compare_prepare_cnr_context(cfg, referenceMetrics, baseOptions, fullFovOptions);
 
 results = struct();
 results.config = cfg;
@@ -64,11 +65,56 @@ iterationVolumes = struct();
 iterationVolumes.referenceIteration = "true_ground_truth";
 iterationVolumes.referenceComparisons = struct( ...
     'trueGroundTruth', trueReference.enabled, ...
+    'ownConverged', ~isempty(ownConvergedMetrics), ...
     'previousIteration', ~isempty(updateMetrics));
 iterationVolumes.highResolutionRegion = highRegion;
 methodSaveIterations = mr_compare_method_save_iterations(cfg);
 timingTables = {};
 timingSummary = table();
+
+fprintf("Running full-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
+[fullFovPz, fullFovRecPar, fullFovOpt, fullFovTiming] = mr_compare_reconstruct(fullFovOptions, "full_fov", cfg);
+timingTables{end + 1} = fullFovTiming.iterationTiming;
+timingSummary = append_timing_summary(timingSummary, fullFovTiming);
+results.full_fov.recPar = fullFovRecPar;
+results.full_fov.options = fullFovOpt.param;
+results.full_fov.timing = fullFovTiming;
+iterationVolumes.full_fov.iterations = double(methodSaveIterations);
+iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations( ...
+    fullFovPz, methodSaveIterations, baseOptions, fullFovOptions);
+if trueReference.enabled
+    iterationVolumes.full_fov.referenceVolume = trueReference.highResolutionVolume;
+    results.full_fov.referenceVolume = trueReference.highResolutionVolume;
+end
+fullFovInitial = mr_compare_initial_volume(fullFovOptions, ...
+    [fullFovOptions.Nx, fullFovOptions.Ny, fullFovOptions.Nz]);
+fullFovInitial = mr_compare_crop_high_resolution_region(fullFovInitial, baseOptions, fullFovOptions);
+fullFovConverged = mr_compare_get_saved_iteration_volume( ...
+    iterationVolumes.full_fov.volumes, methodSaveIterations, cfg.groundTruthIterations);
+
+for iter = cfg.comparisonIterations(:)'
+    fullVol = mr_compare_get_saved_iteration_volume(fullFovPz, methodSaveIterations, iter);
+    fullHigh = mr_compare_get_saved_iteration_volume( ...
+        iterationVolumes.full_fov.volumes, methodSaveIterations, iter);
+    if trueReference.enabled && ~isempty(referenceMetrics)
+        rec = mr_compare_metrics(trueReference.highResolutionVolume, fullHigh, "full_fov", iter, NaN, ...
+            referenceMetrics, "true_ground_truth", metricConfig);
+        records = append_metric_record(records, rec);
+    end
+    if ~isempty(ownConvergedMetrics)
+        rec = mr_compare_metrics(fullFovConverged, fullHigh, "full_fov", iter, NaN, ...
+            ownConvergedMetrics, "own_converged", cfg);
+        records = append_metric_record(records, rec);
+    end
+    records = append_previous_iteration_record(records, fullHigh, iterationVolumes.full_fov.volumes, ...
+        fullFovInitial, methodSaveIterations, "full_fov", iter, NaN, updateMetrics);
+    if iter == cfg.slicePlotIteration
+        caseVolumes.full_fov = fullHigh;
+        results.full_fov.highResolutionVolume = fullHigh;
+        results.fullFovReconSlice = mr_compare_full_recon_slice( ...
+            fullVol, highRegion, cfg, iter);
+    end
+end
 
 fprintf("Running truncated-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
 naiveOptions = mr_compare_make_naive_options(baseOptions, cfg);
@@ -86,18 +132,28 @@ if trueReference.enabled
 end
 naiveInitial = mr_compare_initial_volume(naiveOptions, ...
     [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
+naiveConverged = mr_compare_get_saved_iteration_volume( ...
+    iterationVolumes.naive.volumes, methodSaveIterations, cfg.groundTruthIterations);
 
 for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
     if trueReference.enabled && ~isempty(referenceMetrics)
         rec = mr_compare_metrics(trueReference.highResolutionVolume, vol, "naive", iter, NaN, ...
-            referenceMetrics, "true_ground_truth", cfg);
+            referenceMetrics, "true_ground_truth", metricConfig);
+        records = append_metric_record(records, rec);
+    end
+    if ~isempty(ownConvergedMetrics)
+        rec = mr_compare_metrics(naiveConverged, vol, "naive", iter, NaN, ...
+            ownConvergedMetrics, "own_converged", cfg);
         records = append_metric_record(records, rec);
     end
     records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveInitial, ...
         methodSaveIterations, "naive", iter, NaN, updateMetrics);
     if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
+        naiveFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
+        results.fullTruncatedReconSlice = mr_compare_full_recon_slice( ...
+            naiveFull, highRegion, cfg, iter);
     end
 end
 
@@ -105,11 +161,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     fprintf("Running multiresolution model with %dx voxels (%d iterations, saved checkpoints)\n", ...
         factor, max(methodSaveIterations));
     mrOptions = mr_compare_make_multiresolution_options(baseOptions, cfg, factor);
-    storeFullMrVolumes = cnrContext.enabled ...
-        || (isfield(cfg, "saveFullMultiresolutionSlices") && cfg.saveFullMultiresolutionSlices);
-    if storeFullMrVolumes
-        mrOptions.storeMultiResolution = true;
-    end
+    mrOptions.storeMultiResolution = true;
     fieldName = sprintf("multires_%dx", factor);
     [mrPz, mrRecPar, mrOpt, mrTiming] = mr_compare_reconstruct(mrOptions, fieldName, cfg);
     mrInitial = mr_compare_initial_volume(mrOptions, ...
@@ -121,34 +173,32 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     if trueReference.enabled
         iterationVolumes.(fieldName).referenceVolume = trueReference.highResolutionVolume;
     end
+    mrConverged = mr_compare_get_saved_iteration_volume( ...
+        iterationVolumes.(fieldName).volumes, methodSaveIterations, cfg.groundTruthIterations);
     for iter = cfg.comparisonIterations(:)'
         mrFull = [];
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
         if trueReference.enabled && ~isempty(referenceMetrics)
             rec = mr_compare_metrics(trueReference.highResolutionVolume, mrHigh, "multiresolution", iter, factor, ...
-                referenceMetrics, "true_ground_truth", cfg);
+                referenceMetrics, "true_ground_truth", metricConfig);
+            records = append_metric_record(records, rec);
+        end
+        if ~isempty(ownConvergedMetrics)
+            rec = mr_compare_metrics(mrConverged, mrHigh, "multiresolution", iter, factor, ...
+                ownConvergedMetrics, "own_converged", cfg);
             records = append_metric_record(records, rec);
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
-        if cnrContext.enabled
-            mrFull = mr_compare_assemble_multiresolution_volume( ...
-                mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
-                mrOpt.param, cfg.visualizeAsConcentration);
-            records = append_full_fov_metric_record(records, mrFull, "multiresolution", iter, factor, ...
-                fullFovMetrics, cnrContext);
-        end
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
-            if storeFullMrVolumes
-                if isempty(mrFull)
-                    mrFull = mr_compare_assemble_multiresolution_volume( ...
-                        mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
-                        mrOpt.param, cfg.visualizeAsConcentration);
-                end
-                results.fullMultiresReconSlices.(fieldName) = mr_compare_full_recon_slice( ...
-                    mrFull, highRegion, cfg, iter);
+            if isempty(mrFull)
+                mrFull = mr_compare_assemble_multiresolution_volume( ...
+                    mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
+                    mrOpt.param, cfg.visualizeAsConcentration);
             end
+            results.fullMultiresReconSlices.(fieldName) = mr_compare_full_recon_slice( ...
+                mrFull, highRegion, cfg, iter);
         end
     end
     results.(fieldName).recPar = mrRecPar;
@@ -237,15 +287,6 @@ else
 end
 
 rec = mr_compare_update_metrics(previousVolume, currentVolume, modelName, iteration, factor, updateMetrics);
-records = append_metric_record(records, rec);
-end
-
-function records = append_full_fov_metric_record(records, volume, modelName, iteration, factor, fullFovMetrics, context)
-if isempty(fullFovMetrics) || ~isfield(context, "enabled") || ~context.enabled
-    return
-end
-
-rec = mr_compare_full_fov_metrics(volume, modelName, iteration, factor, fullFovMetrics, context.metricConfig);
 records = append_metric_record(records, rec);
 end
 

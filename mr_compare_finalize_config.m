@@ -119,19 +119,10 @@ if ~isfield(cfg, "useLatexInterpreter")
     cfg.useLatexInterpreter = true;
 end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
-if ~isfield(cfg, "cnrSignalMask")
-    cfg.cnrSignalMask = [];
+if ~isfield(cfg, "cnrMaskVariable")
+    cfg.cnrMaskVariable = "";
 end
-if ~isfield(cfg, "cnrBackgroundMask")
-    cfg.cnrBackgroundMask = [];
-end
-if ~isfield(cfg, "cnrMask")
-    cfg.cnrMask = [];
-end
-if ~isfield(cfg, "cnrUseMaskBP")
-    cfg.cnrUseMaskBP = true;
-end
-cfg.cnrUseMaskBP = logical(cfg.cnrUseMaskBP);
+cfg.cnrMaskVariable = string(cfg.cnrMaskVariable);
 if ~isfield(cfg, "saveHighResolutionIterationVolumes")
     cfg.saveHighResolutionIterationVolumes = true;
 end

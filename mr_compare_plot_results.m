@@ -39,6 +39,16 @@ if isfield(results, "fullReconSlice")
     plotFiles.fullRecon = mr_compare_save_full_recon_slice(results.fullReconSlice, cfg, "full_recon", ...
         "Ground truth full FOV");
 end
+plotFiles.fullFovRecon = "";
+if isfield(results, "fullFovReconSlice")
+    plotFiles.fullFovRecon = mr_compare_save_full_recon_slice(results.fullFovReconSlice, cfg, ...
+        "full_fov_recon", "Full-FOV reconstruction");
+end
+plotFiles.fullTruncatedRecon = "";
+if isfield(results, "fullTruncatedReconSlice")
+    plotFiles.fullTruncatedRecon = mr_compare_save_full_recon_slice(results.fullTruncatedReconSlice, cfg, ...
+        "truncated_full_recon", "Truncated FOV zero-padded");
+end
 plotFiles.fullMultiresRecon = strings(0, 1);
 if isfield(results, "fullMultiresReconSlices")
     names = fieldnames(results.fullMultiresReconSlices);
@@ -114,6 +124,10 @@ loaded = load(results.iterationVolumeFile, "iterationVolumes");
 iterationVolumes = loaded.iterationVolumes;
 try
     caseVolumes = struct();
+    if isfield(iterationVolumes, "full_fov")
+        caseVolumes.full_fov = mr_compare_get_saved_iteration_volume( ...
+            iterationVolumes.full_fov.volumes, iterationVolumes.full_fov.iterations, cfg.slicePlotIteration);
+    end
     if isfield(iterationVolumes, "naive")
         caseVolumes.naive = mr_compare_get_saved_iteration_volume( ...
             iterationVolumes.naive.volumes, iterationVolumes.naive.iterations, cfg.slicePlotIteration);

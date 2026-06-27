@@ -1,12 +1,15 @@
-function [context, safeOptions] = mr_compare_prepare_cnr_context(options, cfg, metrics)
-%MR_COMPARE_PREPARE_CNR_CONTEXT Build full-FOV masks for CNR metrics.
+function [context, metricConfig] = mr_compare_prepare_cnr_context(cfg, metrics, highParam, fullParam)
+%MR_COMPARE_PREPARE_CNR_CONTEXT Load high-resolution ROI masks for CNR.
 
 metrics = string(metrics(:)');
-safeOptions = mr_compare_disable_maskbp(options);
+metricConfig = cfg;
 context = struct( ...
     "enabled", false, ...
     "metrics", metrics, ...
     "source", "none", ...
+    "maskVariable", "", ...
+    "fullMask", [], ...
+    "highResolutionMask", [], ...
     "signalMask", [], ...
     "backgroundMask", [], ...
     "metricConfig", struct());
@@ -15,24 +18,30 @@ if isempty(metrics) || ~any(lower(metrics) == "cnr")
     return
 end
 
-targetSize = full_fov_size(options);
-try
-    [signalMask, backgroundMask, source] = cnr_masks(options, cfg, targetSize);
-catch ME
-    warning("mr_compare:CnrMaskUnavailable", ...
-        "Skipping CNR because a full-FOV signal/background mask could not be prepared: %s", ...
-        ME.message);
-    return
+if ~isfield(cfg, "groundTruthFile") || strlength(string(cfg.groundTruthFile)) == 0
+    error("CNR requires cfg.groundTruthFile because the CNR mask is loaded from the same MAT file.");
+end
+if ~isfield(cfg, "cnrMaskVariable") || strlength(string(cfg.cnrMaskVariable)) == 0
+    error("CNR requires cfg.cnrMaskVariable. Use a labeled mask with 1=signal, 2=background, 0=ignored.");
 end
 
-if isempty(signalMask) || isempty(backgroundMask) || ~any(signalMask(:)) || ~any(backgroundMask(:))
-    warning("mr_compare:CnrMaskUnavailable", ...
-        "Skipping CNR because the full-FOV signal/background masks are empty.");
-    return
+[fullMask, highMask, highRegion] = load_cnr_mask(cfg, highParam, fullParam);
+signalMask = highMask == 1;
+backgroundMask = highMask == 2;
+if ~any(signalMask(:)) || ~any(backgroundMask(:))
+    error("CNR mask '%s' must contain both label 1 signal voxels and label 2 background voxels after cropping.", ...
+        string(cfg.cnrMaskVariable));
 end
+
+metricConfig.cnrSignalMask = signalMask;
+metricConfig.cnrBackgroundMask = backgroundMask;
 
 context.enabled = true;
-context.source = source;
+context.source = string(cfg.groundTruthFile);
+context.maskVariable = string(cfg.cnrMaskVariable);
+context.fullMask = fullMask;
+context.highResolutionMask = highMask;
+context.highResolutionRegion = highRegion;
 context.signalMask = signalMask;
 context.backgroundMask = backgroundMask;
 context.metricConfig = struct( ...
@@ -40,112 +49,128 @@ context.metricConfig = struct( ...
     "cnrBackgroundMask", backgroundMask);
 end
 
-function [signalMask, backgroundMask, source] = cnr_masks(options, cfg, targetSize)
-if isfield(cfg, "cnrSignalMask") && ~isempty(cfg.cnrSignalMask) ...
-        && isfield(cfg, "cnrBackgroundMask") && ~isempty(cfg.cnrBackgroundMask)
-    signalMask = normalize_mask(cfg.cnrSignalMask, targetSize);
-    backgroundMask = normalize_mask(cfg.cnrBackgroundMask, targetSize);
-    source = "cfg.cnrSignalMask/cfg.cnrBackgroundMask";
-    return
+function [fullMask, highMask, highRegion] = load_cnr_mask(cfg, highParam, fullParam)
+fileName = string(cfg.groundTruthFile);
+if ~isfile(fileName)
+    error("cfg.groundTruthFile does not exist: %s", fileName);
 end
 
-if isfield(cfg, "cnrMask") && ~isempty(cfg.cnrMask)
-    signalMask = normalize_mask(cfg.cnrMask, targetSize);
-    backgroundMask = ~signalMask;
-    source = "cfg.cnrMask";
-    return
+data = load(fileName);
+variableName = string(cfg.cnrMaskVariable);
+if ~isfield(data, variableName)
+    error("Variable '%s' was not found in %s.", variableName, fileName);
 end
 
-if isfield(cfg, "cnrUseMaskBP") && ~logical(cfg.cnrUseMaskBP)
-    signalMask = [];
-    backgroundMask = [];
-    source = "none";
-    return
+mask = squeeze(single(data.(variableName)));
+sourceGrid = load_grid_metadata(data);
+[fullMask, highMask, highRegion] = place_mask(mask, highParam, fullParam, sourceGrid);
 end
 
-[signalMask, source] = maskbp_signal_mask(options, targetSize);
-backgroundMask = ~signalMask;
-end
+function [fullMask, highMask, highRegion] = place_mask(mask, highParam, fullParam, sourceGrid)
+fullSize = double([fullParam.Nx, fullParam.Ny, fullParam.Nz]);
+highSize = double([highParam.NxOrig, highParam.NyOrig, highParam.NzOrig]);
+highRegion = mr_compare_high_resolution_region(highParam, fullParam);
 
-function [signalMask, source] = maskbp_signal_mask(options, targetSize)
-maskOptions = options;
-maskOptions.useMaskBP = true;
-source = "";
-
-if has_maskbp(maskOptions)
-    source = "options.maskBP";
+if ~isempty(sourceGrid)
+    fullMask = resample_to_full_grid(mask, sourceGrid, fullParam);
+    highMask = mr_compare_crop_high_resolution_region(fullMask, highParam, fullParam);
+elseif isequal(size(mask), fullSize) || numel(mask) == prod(fullSize)
+    fullMask = reshape(mask, fullSize);
+    highMask = mr_compare_crop_high_resolution_region(fullMask, highParam, fullParam);
+elseif isequal(size(mask), highSize) || numel(mask) == prod(highSize)
+    fullMask = [];
+    highMask = reshape(mask, highSize);
 else
-    setupError = [];
-    if exist("set_veriton_maskbp_from_attenuation", "file") == 2
-        try
-            maskOptions = set_veriton_maskbp_from_attenuation(maskOptions);
-            source = "set_veriton_maskbp_from_attenuation";
-        catch ME
-            setupError = ME;
-        end
-    end
-
-    if ~has_maskbp(maskOptions) && exist("loadVeritonData", "file") == 2 ...
-            && isfield(maskOptions, "fpath") && ~isempty(maskOptions.fpath)
-        try
-            maskOptions = loadVeritonData(maskOptions);
-            source = "loadVeritonData/useMaskBP";
-        catch ME
-            if isempty(setupError)
-                setupError = ME;
-            end
-        end
-    end
-
-    if ~has_maskbp(maskOptions)
-        if isempty(setupError)
-            error("No maskBP was present and no maskBP loader was available.");
-        end
-        error("%s", setupError.message);
-    end
+    error("CNR mask size [%s] does not match full-FOV size [%s] or high-resolution ROI size [%s].", ...
+        num2str(size(mask)), num2str(fullSize), num2str(highSize));
 end
 
-signalMask = normalize_mask(maskOptions.maskBP, targetSize);
+if ~isempty(fullMask)
+    fullMask = uint8(round(fullMask));
+end
+highMask = uint8(round(highMask));
 end
 
-function tf = has_maskbp(options)
-tf = isfield(options, "maskBP") && ~isempty(options.maskBP) && numel(options.maskBP) > 1;
+function sourceGrid = load_grid_metadata(data)
+sourceGrid = [];
+if isfield(data, "grid") && isstruct(data.grid)
+    sourceGrid = data.grid;
+elseif isfield(data, "metadata") && isstruct(data.metadata)
+    metadata = data.metadata;
+    if isfield(metadata, "mapGrid") && isstruct(metadata.mapGrid)
+        sourceGrid = metadata.mapGrid;
+    elseif isfield(metadata, "grid") && isstruct(metadata.grid)
+        sourceGrid = metadata.grid;
+    end
+end
 end
 
-function targetSize = full_fov_size(options)
-if all(isfield(options, ["eFOVSize" "FOVxOrig" "FOVyOrig" "axialFOVOrig" "NxOrig" "NyOrig" "NzOrig"]))
-    voxelSize = [ ...
-        double(options.FOVxOrig) / double(options.NxOrig), ...
-        double(options.FOVyOrig) / double(options.NyOrig), ...
-        double(options.axialFOVOrig) / double(options.NzOrig)];
-    targetSize = round(double(options.eFOVSize) ./ voxelSize);
+function fullMask = resample_to_full_grid(mask, sourceGrid, fullParam)
+sourceGrid = normalize_grid(sourceGrid, size(mask));
+targetGrid = grid_from_param(fullParam);
+
+if numel(mask) == prod(sourceGrid.size) && ~isequal(size(mask), sourceGrid.size)
+    mask = reshape(mask, sourceGrid.size);
+end
+if ~isequal(size(mask), sourceGrid.size)
+    error("CNR mask size [%s] does not match metadata grid size [%s].", ...
+        num2str(size(mask)), num2str(sourceGrid.size));
+end
+
+[sourceX, sourceY, sourceZ] = grid_axes(sourceGrid);
+[targetX, targetY, targetZ] = grid_axes(targetGrid);
+[targetXq, targetYq, targetZq] = ndgrid(targetX, targetY, targetZ);
+
+interpolant = griddedInterpolant({sourceX, sourceY, sourceZ}, mask, "nearest", "none");
+fullMask = single(interpolant(targetXq, targetYq, targetZq));
+fullMask(~isfinite(fullMask)) = single(0);
+end
+
+function grid = normalize_grid(grid, volumeSize)
+volumeSize = double(volumeSize(1:3));
+if ~isfield(grid, "size") || isempty(grid.size)
+    grid.size = volumeSize;
 else
-    targetSize = double([options.Nx, options.Ny, options.Nz]);
+    grid.size = double(grid.size(1:3));
 end
-targetSize = max(round(targetSize(:)'), 1);
+if ~isfield(grid, "spacingMm") || isempty(grid.spacingMm)
+    if all(isfield(grid, ["FOVa_x" "FOVa_y" "axial_fov"]))
+        fov = [scalar_first(grid.FOVa_x), scalar_first(grid.FOVa_y), scalar_first(grid.axial_fov)];
+        grid.spacingMm = fov ./ grid.size;
+    else
+        error("CNR mask grid metadata must include spacingMm or FOVa_x/FOVa_y/axial_fov.");
+    end
+else
+    grid.spacingMm = double(grid.spacingMm(1:3));
+end
+if ~isfield(grid, "centerOmegaMm") || isempty(grid.centerOmegaMm)
+    error("CNR mask grid metadata must include centerOmegaMm.");
+end
+grid.centerOmegaMm = double(grid.centerOmegaMm(1:3));
+if any(grid.size ~= volumeSize)
+    error("CNR mask metadata grid size [%s] does not match mask size [%s].", ...
+        num2str(grid.size), num2str(volumeSize));
+end
 end
 
-function mask = normalize_mask(mask, targetSize)
-targetSize = double(targetSize(:)');
-mask = logical(mask);
-if isequal(size(mask), targetSize)
-    return
+function grid = grid_from_param(param)
+grid = struct();
+grid.size = double([param.Nx, param.Ny, param.Nz]);
+grid.spacingMm = double([param.FOVa_x(1), param.FOVa_y(1), param.axial_fov(1)]) ./ grid.size;
+grid.centerOmegaMm = double([param.oOffsetX, param.oOffsetY, param.oOffsetZ]);
 end
-if numel(mask) == prod(targetSize)
-    mask = reshape(mask, targetSize);
-    return
+
+function [x, y, z] = grid_axes(grid)
+x = axis_centers(grid.centerOmegaMm(1), grid.spacingMm(1), grid.size(1));
+y = axis_centers(grid.centerOmegaMm(2), grid.spacingMm(2), grid.size(2));
+z = axis_centers(grid.centerOmegaMm(3), grid.spacingMm(3), grid.size(3));
 end
-if numel(mask) == prod(targetSize(1:2))
-    mask = reshape(mask, targetSize(1), targetSize(2));
+
+function axis = axis_centers(center, spacing, n)
+axis = center + ((0:n - 1) - (n - 1) / 2) * spacing;
 end
-if ismatrix(mask) && isequal(size(mask), targetSize(1:2))
-    mask = repmat(mask, 1, 1, targetSize(3));
-    return
-end
-if ndims(mask) == 3 && size(mask, 3) == 1 && isequal(size(mask, 1), targetSize(1)) ...
-        && isequal(size(mask, 2), targetSize(2))
-    mask = repmat(mask, 1, 1, targetSize(3));
-    return
-end
-mask = imresize3(single(mask), targetSize, "Method", "nearest") > 0;
+
+function value = scalar_first(value)
+value = double(value);
+value = value(1);
 end

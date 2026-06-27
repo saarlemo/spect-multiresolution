@@ -50,22 +50,14 @@ cfg.showPlotTitles = false;
 cfg.useLatexInterpreter = true;
 cfg.saveSlicesForAllIterations = false;
 
-% CNR is evaluated on the full FOV. Explicit full-FOV signal/background
-% masks take precedence; otherwise cfg.cnrMask or an auto-derived maskBP is
-% used as signal, with its complement used as background.
-cfg.cnrSignalMask = [];
-cfg.cnrBackgroundMask = [];
-cfg.cnrMask = [];
-cfg.cnrUseMaskBP = true;
+% CNR uses a labeled mask from cfg.groundTruthFile. Label 1 is signal,
+% label 2 is background, and label 0 is ignored.
+cfg.cnrMaskVariable = "";
 
 % Use concentration-like values for assembled/full-FOV visualizations.
 % The high-resolution comparison region has the same voxel volume in all
 % models, so this mainly matters for whole multiresolution visual checks.
 cfg.visualizeAsConcentration = true;
-
-% CNR automatically saves full-FOV multiresolution context plots. Enable
-% this to save those plots even when CNR is not selected.
-cfg.saveFullMultiresolutionSlices = false;
 
 % OMEGA's saveNIter is zero-based. The suite converts the one-based
 % cfg.comparisonIterations values when configuring each reconstruction.
