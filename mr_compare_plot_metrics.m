@@ -22,7 +22,7 @@ for rr = 1:numel(referenceTypes)
         if ~any(isfinite(metricValues))
             continue
         end
-        fig = mr_compare_create_figure();
+        fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
         hold on
         groups = unique(metricsTable.model(referenceRows), "stable");
         seriesIndex = 0;
@@ -72,7 +72,7 @@ for rr = 1:numel(referenceTypes)
         end
         fileName = cfg.experimentName + "_" + referenceTypes(rr) + "_" + metricName + ".pdf";
         plotFile = fullfile(cfg.outputDir, fileName);
-        mr_compare_export_figure(fig, plotFile);
+        mr_compare_export_figure(fig, plotFile, cfg.metricTimingFigureSize);
         plotFiles(end + 1, 1) = string(plotFile); %#ok<AGROW>
         close(fig);
     end
@@ -93,6 +93,13 @@ if ~isfield(cfg, "useLatexInterpreter")
     cfg.useLatexInterpreter = true;
 end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
+if ~isfield(cfg, "metricTimingFigureSize")
+    cfg.metricTimingFigureSize = [600 400];
+end
+cfg.metricTimingFigureSize = double(cfg.metricTimingFigureSize);
+if isscalar(cfg.metricTimingFigureSize)
+    cfg.metricTimingFigureSize = [cfg.metricTimingFigureSize cfg.metricTimingFigureSize];
+end
 end
 
 function tf = use_log_y_axis(metricName)

@@ -17,7 +17,7 @@ end
 
 cfg = plot_defaults(cfg);
 interpreter = mr_compare_text_interpreter(cfg);
-fig = mr_compare_create_figure();
+fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
 hold on
 groups = unique(timingTable.method, "stable");
 for gg = 1:numel(groups)
@@ -35,7 +35,7 @@ mr_compare_apply_axes_text_options(cfg, gca);
 if cfg.showPlotTitles
     title("Cumulative reconstruction time", "Interpreter", interpreter);
 end
-mr_compare_export_figure(fig, plotFile);
+mr_compare_export_figure(fig, plotFile, cfg.metricTimingFigureSize);
 close(fig);
 end
 
@@ -48,6 +48,13 @@ if ~isfield(cfg, "useLatexInterpreter")
     cfg.useLatexInterpreter = true;
 end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
+if ~isfield(cfg, "metricTimingFigureSize")
+    cfg.metricTimingFigureSize = [600 400];
+end
+cfg.metricTimingFigureSize = double(cfg.metricTimingFigureSize);
+if isscalar(cfg.metricTimingFigureSize)
+    cfg.metricTimingFigureSize = [cfg.metricTimingFigureSize cfg.metricTimingFigureSize];
+end
 end
 
 function label = timing_label(methodName)

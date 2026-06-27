@@ -108,6 +108,28 @@ if ~isfield(cfg, "shareSliceColorScale")
     cfg.shareSliceColorScale = true;
 end
 cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
+if ~isfield(cfg, "sliceFigureSize")
+    cfg.sliceFigureSize = [1000 1000];
+end
+cfg.sliceFigureSize = double(cfg.sliceFigureSize);
+if isscalar(cfg.sliceFigureSize)
+    cfg.sliceFigureSize = [cfg.sliceFigureSize cfg.sliceFigureSize];
+end
+if numel(cfg.sliceFigureSize) ~= 2 || any(~isfinite(cfg.sliceFigureSize)) || any(cfg.sliceFigureSize <= 0)
+    error("cfg.sliceFigureSize must be a positive scalar or [width height] in pixels.");
+end
+cfg.sliceFigureSize = reshape(cfg.sliceFigureSize, 1, 2);
+if ~isfield(cfg, "metricTimingFigureSize")
+    cfg.metricTimingFigureSize = [600 400];
+end
+cfg.metricTimingFigureSize = double(cfg.metricTimingFigureSize);
+if isscalar(cfg.metricTimingFigureSize)
+    cfg.metricTimingFigureSize = [cfg.metricTimingFigureSize cfg.metricTimingFigureSize];
+end
+if numel(cfg.metricTimingFigureSize) ~= 2 || any(~isfinite(cfg.metricTimingFigureSize)) || any(cfg.metricTimingFigureSize <= 0)
+    error("cfg.metricTimingFigureSize must be a positive scalar or [width height].");
+end
+cfg.metricTimingFigureSize = reshape(cfg.metricTimingFigureSize, 1, 2);
 if ~isfield(cfg, "colormap")
     cfg.colormap = "gray";
 end

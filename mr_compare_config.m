@@ -45,6 +45,8 @@ cfg.sliceIndex = [];
 cfg.slicePlotIteration = [];
 cfg.sliceClim = []; % [] = automatic percentile scaling, or [low high].
 cfg.shareSliceColorScale = true;
+cfg.sliceFigureSize = [1000 1000]; % Pixel size for saved slice PDFs.
+cfg.metricTimingFigureSize = [600 400]; % Size for metric and timing PDFs.
 cfg.colormap = "gray";
 cfg.showPlotTitles = false;
 cfg.useLatexInterpreter = true;

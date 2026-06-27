@@ -34,6 +34,13 @@ if ~isfield(cfg, "shareSliceColorScale")
     cfg.shareSliceColorScale = true;
 end
 cfg.shareSliceColorScale = logical(cfg.shareSliceColorScale);
+if ~isfield(cfg, "sliceFigureSize")
+    cfg.sliceFigureSize = [1000 1000];
+end
+cfg.sliceFigureSize = double(cfg.sliceFigureSize);
+if isscalar(cfg.sliceFigureSize)
+    cfg.sliceFigureSize = [cfg.sliceFigureSize cfg.sliceFigureSize];
+end
 if ~isfield(cfg, "colormap")
     cfg.colormap = "gray";
 end
@@ -48,7 +55,7 @@ cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 end
 
 function plotFile = save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
-fig = mr_compare_create_figure();
+fig = mr_compare_create_figure(cfg.sliceFigureSize);
 img = extract_slice(volume, sliceDim, sliceIndex);
 if isempty(clim)
     clim = mr_compare_slice_clim(img, cfg);

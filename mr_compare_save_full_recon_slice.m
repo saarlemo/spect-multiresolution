@@ -19,8 +19,15 @@ if ~isfield(cfg, "useLatexInterpreter")
     cfg.useLatexInterpreter = true;
 end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
+if ~isfield(cfg, "sliceFigureSize")
+    cfg.sliceFigureSize = [1000 1000];
+end
+cfg.sliceFigureSize = double(cfg.sliceFigureSize);
+if isscalar(cfg.sliceFigureSize)
+    cfg.sliceFigureSize = [cfg.sliceFigureSize cfg.sliceFigureSize];
+end
 plotFile = string(fullfile(cfg.outputDir, cfg.experimentName + "_" + string(fileStem) + ".pdf"));
-fig = mr_compare_create_figure();
+fig = mr_compare_create_figure(cfg.sliceFigureSize);
 imagesc(sliceData.image, full_recon_clim(sliceData.image, cfg));
 axis image off
 mr_compare_apply_colormap(cfg);
