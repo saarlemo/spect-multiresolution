@@ -20,12 +20,16 @@ if ~isfield(cfg, "useLatexInterpreter")
 end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 plotFile = string(fullfile(cfg.outputDir, cfg.experimentName + "_" + string(fileStem) + ".pdf"));
-fig = figure("Visible", "off", "Color", "w");
+fig = mr_compare_create_figure();
 imagesc(sliceData.image, full_recon_clim(sliceData.image, cfg));
 axis image off
 mr_compare_apply_colormap(cfg);
-cb = colorbar;
-mr_compare_apply_axes_text_options(cfg, gca, cb);
+if user_slice_clim_is_set(cfg)
+    mr_compare_apply_axes_text_options(cfg, gca);
+else
+    cb = colorbar;
+    mr_compare_apply_axes_text_options(cfg, gca, cb);
+end
 hold on
 rectangle("Position", sliceData.highResolutionRectangle, ...
     "EdgeColor", "r", "LineWidth", 1.5);
@@ -34,12 +38,18 @@ if cfg.showPlotTitles
         + " slice " + string(sliceData.fullFovSliceIndex), ...
         "Interpreter", mr_compare_text_interpreter(cfg));
 end
-exportgraphics(fig, plotFile, "ContentType", "vector");
+mr_compare_export_figure(fig, plotFile);
 close(fig);
 end
 
 function clim = full_recon_clim(img, cfg)
 % Keep the context plot independent from cropped comparison color limits.
-cfg.sliceClim = [];
+if ~user_slice_clim_is_set(cfg)
+    cfg.sliceClim = [];
+end
 clim = mr_compare_slice_clim(img, cfg);
+end
+
+function tf = user_slice_clim_is_set(cfg)
+tf = isfield(cfg, "sliceClim") && ~isempty(cfg.sliceClim);
 end

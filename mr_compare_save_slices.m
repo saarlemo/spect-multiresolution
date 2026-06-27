@@ -48,7 +48,7 @@ cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 end
 
 function plotFile = save_one(volume, name, sliceDim, sliceIndex, clim, cfg, reconstructionIteration)
-fig = figure("Visible", "off", "Color", "w");
+fig = mr_compare_create_figure();
 img = extract_slice(volume, sliceDim, sliceIndex);
 if isempty(clim)
     clim = mr_compare_slice_clim(img, cfg);
@@ -56,8 +56,12 @@ end
 imagesc(img, clim);
 axis image off
 mr_compare_apply_colormap(cfg);
-cb = colorbar;
-mr_compare_apply_axes_text_options(cfg, gca, cb);
+if user_slice_clim_is_set(cfg)
+    mr_compare_apply_axes_text_options(cfg, gca);
+else
+    cb = colorbar;
+    mr_compare_apply_axes_text_options(cfg, gca, cb);
+end
 name = string(name);
 iterationText = string(reconstructionIteration);
 sliceText = string(sliceIndex);
@@ -67,7 +71,7 @@ if cfg.showPlotTitles
 end
 fileName = cfg.experimentName + "_" + plot_slug(name) + "_iter" + iterationText + "_slice.pdf";
 plotFile = string(fullfile(cfg.outputDir, fileName));
-exportgraphics(fig, plotFile, "ContentType", "vector");
+mr_compare_export_figure(fig, plotFile);
 close(fig);
 end
 
@@ -124,4 +128,8 @@ switch sliceDim
     otherwise
         img = squeeze(volume(:, :, sliceIndex));
 end
+end
+
+function tf = user_slice_clim_is_set(cfg)
+tf = isfield(cfg, "sliceClim") && ~isempty(cfg.sliceClim);
 end

@@ -17,7 +17,7 @@ end
 
 cfg = plot_defaults(cfg);
 interpreter = mr_compare_text_interpreter(cfg);
-fig = figure("Visible", "off", "Color", "w");
+fig = mr_compare_create_figure();
 hold on
 groups = unique(timingTable.method, "stable");
 for gg = 1:numel(groups)
@@ -29,12 +29,13 @@ end
 xlabel("Iteration", "Interpreter", interpreter);
 ylabel("Cumulative elapsed time (s)", "Interpreter", interpreter);
 grid on
-legend("Location", "best", "Interpreter", interpreter);
+lgd = legend("Location", "best", "Interpreter", interpreter);
+set(lgd, "Color", "w", "TextColor", "k", "EdgeColor", [0.8 0.8 0.8]);
 mr_compare_apply_axes_text_options(cfg, gca);
 if cfg.showPlotTitles
     title("Cumulative reconstruction time", "Interpreter", interpreter);
 end
-exportgraphics(fig, plotFile, "ContentType", "vector");
+mr_compare_export_figure(fig, plotFile);
 close(fig);
 end
 

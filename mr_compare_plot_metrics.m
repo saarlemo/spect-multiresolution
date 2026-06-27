@@ -22,9 +22,10 @@ for rr = 1:numel(referenceTypes)
         if ~any(isfinite(metricValues))
             continue
         end
-        fig = figure("Visible", "off", "Color", "w");
+        fig = mr_compare_create_figure();
         hold on
         groups = unique(metricsTable.model(referenceRows), "stable");
+        seriesIndex = 0;
         for gg = 1:numel(groups)
             modelRows = referenceRows & metricsTable.model == groups(gg);
             if groups(gg) == "multiresolution"
@@ -33,7 +34,9 @@ for rr = 1:numel(referenceTypes)
                 for ff = 1:numel(factors)
                     rows = modelRows & metricsTable.voxelFactor == factors(ff) ...
                         & isfinite(metricsTable.(metricName));
-                    plot(metricsTable.iteration(rows), metricsTable.(metricName)(rows), "-o", ...
+                    seriesIndex = seriesIndex + 1;
+                    plot(metricsTable.iteration(rows), metricsTable.(metricName)(rows), "-", ...
+                        "Marker", metric_marker(seriesIndex), ...
                         "DisplayName", sprintf("MR %dx", factors(ff)));
                 end
             else
@@ -48,7 +51,9 @@ for rr = 1:numel(referenceTypes)
                 else
                     label = char(groups(gg));
                 end
-                plot(metricsTable.iteration(rows), metricsTable.(metricName)(rows), "-o", ...
+                seriesIndex = seriesIndex + 1;
+                plot(metricsTable.iteration(rows), metricsTable.(metricName)(rows), "-", ...
+                    "Marker", metric_marker(seriesIndex), ...
                     "DisplayName", label);
             end
         end
@@ -58,7 +63,8 @@ for rr = 1:numel(referenceTypes)
             set(gca, "YScale", "log");
         end
         grid on
-        legend("Location", "best", "Interpreter", interpreter);
+        lgd = legend("Location", "best", "Interpreter", interpreter);
+        set(lgd, "Color", "w", "TextColor", "k", "EdgeColor", [0.8 0.8 0.8]);
         mr_compare_apply_axes_text_options(cfg, gca);
         if cfg.showPlotTitles
             title(reference_label(referenceTypes(rr)) + ": " + metric_label(metricName) + " vs iteration", ...
@@ -66,11 +72,16 @@ for rr = 1:numel(referenceTypes)
         end
         fileName = cfg.experimentName + "_" + referenceTypes(rr) + "_" + metricName + ".pdf";
         plotFile = fullfile(cfg.outputDir, fileName);
-        exportgraphics(fig, plotFile, "ContentType", "vector");
+        mr_compare_export_figure(fig, plotFile);
         plotFiles(end + 1, 1) = string(plotFile); %#ok<AGROW>
         close(fig);
     end
 end
+end
+
+function marker = metric_marker(seriesIndex)
+markers = ["o" "s" "^" "d" "v" ">" "<" "p" "h" "x" "+" "*"];
+marker = char(markers(mod(seriesIndex - 1, numel(markers)) + 1));
 end
 
 function cfg = plot_defaults(cfg)
