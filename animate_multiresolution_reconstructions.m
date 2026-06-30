@@ -1,19 +1,19 @@
 %% Animate saved multiresolution comparison reconstructions
-% Set reconstructionOutputFile before running, for example:
-%
-% reconstructionOutputFile = "MultiResResults_NEMA/NEMA_results.mat";
-% run("multiresolution_comparison/animate_multiresolution_reconstructions.m")
+% Edit the settings below, then run this script.
 %
 % The full-FOV GIF requires results created after the fullFovSliceImages
 % payload was added to run_multiresolution_comparison. Older outputs still
 % create the cropped high-resolution GIF.
 
-if ~exist("reconstructionOutputFile", "var")
-    reconstructionOutputFile = "";
-end
+reconstructionOutputFile = ""; % Example: "MultiResResults_NEMA/NEMA_results.mat"
+animationOutputDir = ""; % Empty uses the output directory saved in results.config.
+animationFrameRate = 3;
+animationFigureSize = [1500 900];
+animationRectangleLineWidth = 1.0;
+
 reconstructionOutputFile = string(reconstructionOutputFile);
 if strlength(reconstructionOutputFile) == 0
-    error("Set reconstructionOutputFile to a saved *_results.mat file before running this script.");
+    error("Set reconstructionOutputFile at the beginning of this script.");
 end
 if ~isfile(reconstructionOutputFile)
     error("Reconstruction output file does not exist: %s", reconstructionOutputFile);
@@ -74,17 +74,8 @@ end
 if ~isfield(cfg, "useLatexInterpreter")
     cfg.useLatexInterpreter = true;
 end
-if ~exist("animationOutputDir", "var") || strlength(string(animationOutputDir)) == 0
+if strlength(string(animationOutputDir)) == 0
     animationOutputDir = string(cfg.outputDir);
-end
-if ~exist("animationFrameRate", "var") || isempty(animationFrameRate)
-    animationFrameRate = 3;
-end
-if ~exist("animationFigureSize", "var") || isempty(animationFigureSize)
-    animationFigureSize = [1500 900];
-end
-if ~exist("animationRectangleLineWidth", "var") || isempty(animationRectangleLineWidth)
-    animationRectangleLineWidth = 1.0;
 end
 animationOutputDir = string(animationOutputDir);
 if ~exist(animationOutputDir, "dir")
@@ -235,12 +226,14 @@ if logical(cfg.useLatexInterpreter)
 else
     textInterpreter = "none";
 end
+figureBackground = [1 1 1];
+textColor = [0 0 0];
 
 highAnimationFile = fullfile(animationOutputDir, string(cfg.experimentName) + "_highres_iteration_animation.gif");
 fullAnimationFile = fullfile(animationOutputDir, string(cfg.experimentName) + "_full_fov_iteration_animation.gif");
 animationDelayTime = 1 / double(animationFrameRate);
 
-fig = figure("Visible", "off", "Color", "w", "Units", "pixels", ...
+fig = figure("Visible", "off", "Color", figureBackground, "Units", "pixels", ...
     "Position", [100 100 animationFigureSize(1) animationFigureSize(2)], ...
     "InvertHardcopy", "off");
 layout = tiledlayout(fig, 2, 3, "Padding", "compact", "TileSpacing", "compact");
@@ -251,10 +244,13 @@ for methodIndex = 1:numel(methodFields)
     imageHandles(methodIndex) = imagesc(axesHandles(methodIndex), zeros(size(firstHighImage)), highClim);
     axis(axesHandles(methodIndex), "image");
     axis(axesHandles(methodIndex), "off");
-    title(axesHandles(methodIndex), methodLabels(methodIndex), "Interpreter", textInterpreter);
+    set(axesHandles(methodIndex), "Color", figureBackground, "XColor", textColor, "YColor", textColor);
+    title(axesHandles(methodIndex), methodLabels(methodIndex), ...
+        "Interpreter", textInterpreter, "Color", textColor);
 end
 colormap(fig, char(string(cfg.colormap)));
-titleHandle = sgtitle(layout, "", "Interpreter", textInterpreter);
+titleHandle = sgtitle(layout, "", "Interpreter", textInterpreter, ...
+    "Color", textColor, "FontWeight", "bold", "FontSize", 16);
 for frameIndex = 1:numel(highIterations)
     for methodIndex = 1:numel(methodFields)
         savedIterations = double(iterationVolumes.(methodFields(methodIndex)).iterations(:)');
@@ -270,7 +266,7 @@ for frameIndex = 1:numel(highIterations)
         imageHandles(methodIndex).CData = imageSlice;
         clim(axesHandles(methodIndex), highClim);
     end
-    titleHandle.String = sprintf("High-resolution volume, iteration %d", highIterations(frameIndex));
+    titleHandle.String = sprintf("High-resolution volume, current iteration %d", highIterations(frameIndex));
     drawnow;
     frame = getframe(fig);
     [indexedFrame, colorMap] = rgb2ind(frame2im(frame), 256);
@@ -286,7 +282,7 @@ close(fig);
 
 if hasFullFovSlices
     firstFullImage = iterationVolumes.fullFovSliceImages.(methodFields(1))(:, :, 1);
-    fig = figure("Visible", "off", "Color", "w", "Units", "pixels", ...
+    fig = figure("Visible", "off", "Color", figureBackground, "Units", "pixels", ...
         "Position", [100 100 animationFigureSize(1) animationFigureSize(2)], ...
         "InvertHardcopy", "off");
     layout = tiledlayout(fig, 2, 3, "Padding", "compact", "TileSpacing", "compact");
@@ -297,7 +293,9 @@ if hasFullFovSlices
         imageHandles(methodIndex) = imagesc(axesHandles(methodIndex), zeros(size(firstFullImage)), fullClim);
         axis(axesHandles(methodIndex), "image");
         axis(axesHandles(methodIndex), "off");
-        title(axesHandles(methodIndex), methodLabels(methodIndex), "Interpreter", textInterpreter);
+        set(axesHandles(methodIndex), "Color", figureBackground, "XColor", textColor, "YColor", textColor);
+        title(axesHandles(methodIndex), methodLabels(methodIndex), ...
+            "Interpreter", textInterpreter, "Color", textColor);
         hold(axesHandles(methodIndex), "on");
         if isfield(iterationVolumes.fullFovSliceImages, "highResolutionRectangle") ...
                 && ~isempty(iterationVolumes.fullFovSliceImages.highResolutionRectangle)
@@ -307,14 +305,15 @@ if hasFullFovSlices
         end
     end
     colormap(fig, char(string(cfg.colormap)));
-    titleHandle = sgtitle(layout, "", "Interpreter", textInterpreter);
+    titleHandle = sgtitle(layout, "", "Interpreter", textInterpreter, ...
+        "Color", textColor, "FontWeight", "bold", "FontSize", 16);
     for frameIndex = 1:numel(fullIterations)
         for methodIndex = 1:numel(methodFields)
             stackIndex = find(double(iterationVolumes.fullFovSliceImages.iterations(:)') == fullIterations(frameIndex), 1, "first");
             imageHandles(methodIndex).CData = iterationVolumes.fullFovSliceImages.(methodFields(methodIndex))(:, :, stackIndex);
             clim(axesHandles(methodIndex), fullClim);
         end
-        titleHandle.String = sprintf("Full FOV, iteration %d", fullIterations(frameIndex));
+        titleHandle.String = sprintf("Full FOV, current iteration %d", fullIterations(frameIndex));
         drawnow;
         frame = getframe(fig);
         [indexedFrame, colorMap] = rgb2ind(frame2im(frame), 256);
