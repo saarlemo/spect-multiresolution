@@ -69,6 +69,12 @@ iterationVolumes.referenceComparisons = struct( ...
     'previousIteration', ~isempty(updateMetrics));
 iterationVolumes.highResolutionRegion = highRegion;
 methodSaveIterations = mr_compare_method_save_iterations(cfg);
+iterationVolumes.fullFovSliceImages = struct( ...
+    "iterations", double(methodSaveIterations), ...
+    "sliceDimension", double(cfg.sliceDimension), ...
+    "highResolutionRectangle", [], ...
+    "highResolutionSliceIndex", [], ...
+    "fullFovSliceIndex", []);
 timingTables = {};
 timingSummary = table();
 
@@ -115,6 +121,12 @@ for iter = cfg.comparisonIterations(:)'
             fullVol, highRegion, cfg, iter);
     end
 end
+for iter = methodSaveIterations(:)'
+    fullVol = mr_compare_get_saved_iteration_volume(fullFovPz, methodSaveIterations, iter);
+    sliceData = mr_compare_full_recon_slice(fullVol, highRegion, cfg, iter);
+    iterationVolumes.fullFovSliceImages = append_full_fov_slice_image( ...
+        iterationVolumes.fullFovSliceImages, "full_fov", sliceData, methodSaveIterations, iter);
+end
 
 fprintf("Running truncated-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
 naiveOptions = mr_compare_make_naive_options(baseOptions, cfg);
@@ -155,6 +167,13 @@ for iter = cfg.comparisonIterations(:)'
         results.fullTruncatedReconSlice = mr_compare_full_recon_slice( ...
             naiveFull, highRegion, cfg, iter);
     end
+end
+for iter = methodSaveIterations(:)'
+    vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
+    naiveFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
+    sliceData = mr_compare_full_recon_slice(naiveFull, highRegion, cfg, iter);
+    iterationVolumes.fullFovSliceImages = append_full_fov_slice_image( ...
+        iterationVolumes.fullFovSliceImages, "naive", sliceData, methodSaveIterations, iter);
 end
 
 for factor = cfg.multiResolutionVoxelFactors(:)'
@@ -200,6 +219,14 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
             results.fullMultiresReconSlices.(fieldName) = mr_compare_full_recon_slice( ...
                 mrFull, highRegion, cfg, iter);
         end
+    end
+    for iter = methodSaveIterations(:)'
+        mrFull = mr_compare_assemble_multiresolution_volume( ...
+            mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
+            mrOpt.param, cfg.visualizeAsConcentration);
+        sliceData = mr_compare_full_recon_slice(mrFull, highRegion, cfg, iter);
+        iterationVolumes.fullFovSliceImages = append_full_fov_slice_image( ...
+            iterationVolumes.fullFovSliceImages, fieldName, sliceData, methodSaveIterations, iter);
     end
     results.(fieldName).recPar = mrRecPar;
     results.(fieldName).options = mrOpt.param;
@@ -265,6 +292,25 @@ if isempty(timingSummary)
     timingSummary = row;
 else
     timingSummary = [timingSummary; row];
+end
+end
+
+function fullFovSliceImages = append_full_fov_slice_image(fullFovSliceImages, fieldName, sliceData, savedIterations, iteration)
+frameIndex = find(savedIterations == iteration, 1, "first");
+if isempty(frameIndex)
+    return
+end
+
+fieldName = char(string(fieldName));
+if ~isfield(fullFovSliceImages, fieldName) || isempty(fullFovSliceImages.(fieldName))
+    fullFovSliceImages.(fieldName) = zeros([size(sliceData.image), numel(savedIterations)], "like", sliceData.image);
+end
+
+fullFovSliceImages.(fieldName)(:, :, frameIndex) = sliceData.image;
+if isempty(fullFovSliceImages.highResolutionRectangle)
+    fullFovSliceImages.highResolutionRectangle = sliceData.highResolutionRectangle;
+    fullFovSliceImages.highResolutionSliceIndex = sliceData.highResolutionSliceIndex;
+    fullFovSliceImages.fullFovSliceIndex = sliceData.fullFovSliceIndex;
 end
 end
 
