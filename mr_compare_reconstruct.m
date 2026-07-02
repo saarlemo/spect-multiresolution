@@ -83,15 +83,22 @@ end
 end
 
 function opt = attach_input_metadata(opt, inputOptions)
-if ~isstruct(opt) || ~isfield(opt, "param") || ~isstruct(opt.param)
+param = [];
+if isstruct(opt) && isfield(opt, "param") && isstruct(opt.param)
+    param = opt.param;
+elseif isobject(opt) && isprop(opt, "param") && isstruct(opt.param)
+    param = opt.param;
+end
+if isempty(param)
     return
 end
 if isfield(inputOptions, "implementation")
-    opt.param.mrCompareInputImplementation = inputOptions.implementation;
+    param.mrCompareInputImplementation = inputOptions.implementation;
 end
 if isfield(inputOptions, "storeFP")
-    opt.param.mrCompareInputStoreFP = inputOptions.storeFP;
+    param.mrCompareInputStoreFP = inputOptions.storeFP;
 end
+opt.param = param;
 end
 
 function timing = initialize_timing(caseName, options)

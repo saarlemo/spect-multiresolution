@@ -22,9 +22,8 @@ end
 end
 
 function value = compute_log_likelihood(forwardProjection, opt, iteration)
-if isfield(opt, "param")
-    param = opt.param;
-else
+param = struct_or_object_value(opt, "param");
+if isempty(param)
     param = opt;
 end
 
@@ -82,19 +81,21 @@ end
 
 function tf = has_scalar_value(param, fieldName, expected)
 tf = false;
-if ~isfield(param, fieldName) || isempty(param.(fieldName))
+value = struct_or_object_value(param, fieldName);
+if isempty(value)
     return
 end
-value = double(param.(fieldName));
+value = double(value);
 tf = isscalar(value) && value == expected;
 end
 
 function text = implementation_text(param, fieldName)
-if ~isfield(param, fieldName) || isempty(param.(fieldName))
+value = struct_or_object_value(param, fieldName);
+if isempty(value)
     text = "<missing>";
     return
 end
-value = double(param.(fieldName));
+value = double(value);
 if isscalar(value)
     text = string(value);
 else
@@ -149,11 +150,11 @@ pituus = [0; cumsum(subsetLengths)];
 end
 
 function sinogram = measurement_data(param)
-if ~isfield(param, "SinM") || isempty(param.SinM)
+sinogram = struct_or_object_value(param, "SinM");
+if isempty(sinogram)
     error("mr_compare:MissingMeasurements", ...
         "log_likelihood requires param.SinM measurements in the returned options.");
 end
-sinogram = param.SinM;
 if iscell(sinogram)
     sinogram = cell2mat(sinogram(:));
 end
