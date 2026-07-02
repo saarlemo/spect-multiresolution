@@ -35,6 +35,7 @@ if logIterationTiming
     try
         diary(logFile);
         [pz, recPar, opt, fp] = local_reconstruct(options);
+        opt = attach_input_metadata(opt, options);
         timing.wallClockSeconds = toc(tStart);
         diary("off");
     catch ME
@@ -68,6 +69,7 @@ if logIterationTiming
 else
     tStart = tic;
     [pz, recPar, opt, fp] = local_reconstruct(options);
+    opt = attach_input_metadata(opt, options);
     timing.wallClockSeconds = toc(tStart);
 end
 end
@@ -77,6 +79,18 @@ if isfield(options, "SPECT") && options.SPECT && exist("reconstructions_mainSPEC
     [pz, recPar, opt, fp] = reconstructions_mainSPECT(options);
 else
     [pz, recPar, opt, fp] = reconstructions_main(options);
+end
+end
+
+function opt = attach_input_metadata(opt, inputOptions)
+if ~isstruct(opt) || ~isfield(opt, "param") || ~isstruct(opt.param)
+    return
+end
+if isfield(inputOptions, "implementation")
+    opt.param.mrCompareInputImplementation = inputOptions.implementation;
+end
+if isfield(inputOptions, "storeFP")
+    opt.param.mrCompareInputStoreFP = inputOptions.storeFP;
 end
 end
 

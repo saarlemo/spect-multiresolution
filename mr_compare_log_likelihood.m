@@ -28,13 +28,16 @@ else
     param = opt;
 end
 
-if ~isfield(param, "implementation") || double(param.implementation) ~= 2
-    error("mr_compare:LogLikelihoodRequiresImplementation2", ...
-        "log_likelihood requires implementation 2. Other OMEGA storeFP paths may store post-forward-step update vectors instead of predicted counts.");
-end
 if isempty(forwardProjection)
     error("mr_compare:MissingForwardProjection", ...
         "log_likelihood requires OMEGA storeFP output, but the returned forward projection is empty.");
+end
+if ~is_implementation2_forward_projection(forwardProjection, param)
+    error("mr_compare:LogLikelihoodRequiresImplementation2", ...
+        "log_likelihood requires implementation-2 storeFP cells. Returned implementation=%s, input implementation=%s, fp class=%s.", ...
+        implementation_text(param, "implementation"), ...
+        implementation_text(param, "mrCompareInputImplementation"), ...
+        string(class(forwardProjection)));
 end
 
 subsets = 1;
@@ -64,6 +67,38 @@ for subsetIndex = 1:subsets
     lambda = max(lambda(valid), realmin("double"));
     % Drop the constant -gammaln(y + 1) term; it is identical for every method.
     value = value + sum(measured .* log(lambda) - lambda);
+end
+end
+
+function tf = is_implementation2_forward_projection(forwardProjection, param)
+tf = iscell(forwardProjection);
+if has_scalar_value(param, "implementation", 2)
+    tf = true;
+end
+if has_scalar_value(param, "mrCompareInputImplementation", 2)
+    tf = true;
+end
+end
+
+function tf = has_scalar_value(param, fieldName, expected)
+tf = false;
+if ~isfield(param, fieldName) || isempty(param.(fieldName))
+    return
+end
+value = double(param.(fieldName));
+tf = isscalar(value) && value == expected;
+end
+
+function text = implementation_text(param, fieldName)
+if ~isfield(param, fieldName) || isempty(param.(fieldName))
+    text = "<missing>";
+    return
+end
+value = double(param.(fieldName));
+if isscalar(value)
+    text = string(value);
+else
+    text = "[" + strjoin(string(value(:).'), " ") + "]";
 end
 end
 
