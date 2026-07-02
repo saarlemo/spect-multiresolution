@@ -44,7 +44,7 @@ subsets = 1;
 if isfield(param, "subsets") && ~isempty(param.subsets)
     subsets = double(param.subsets(1));
 end
-pituus = measurement_offsets(opt, param, subsets);
+pituus = measurement_offsets(opt, param, subsets, forwardProjection);
 sinogram = measurement_data(param);
 
 value = 0;
@@ -102,15 +102,50 @@ else
 end
 end
 
-function pituus = measurement_offsets(opt, param, subsets)
-if isfield(opt, "nMeas") && numel(opt.nMeas) >= subsets + 1
-    pituus = double(opt.nMeas(1:subsets + 1));
-elseif isfield(param, "nMeas") && numel(param.nMeas) >= subsets + 1
-    pituus = double(param.nMeas(1:subsets + 1));
+function pituus = measurement_offsets(opt, param, subsets, forwardProjection)
+optNMeas = struct_or_object_value(opt, "nMeas");
+paramNMeas = struct_or_object_value(param, "nMeas");
+if numel(optNMeas) >= subsets + 1
+    pituus = double(optNMeas(1:subsets + 1));
+elseif numel(paramNMeas) >= subsets + 1
+    pituus = double(paramNMeas(1:subsets + 1));
 else
-    error("mr_compare:MissingMeasurementOffsets", ...
-        "log_likelihood requires reconstruction measurement offsets in opt.nMeas.");
+    pituus = infer_measurement_offsets_from_fp(forwardProjection, param, subsets);
 end
+end
+
+function value = struct_or_object_value(obj, fieldName)
+value = [];
+if isstruct(obj) && isfield(obj, fieldName)
+    value = obj.(fieldName);
+elseif isobject(obj) && isprop(obj, fieldName)
+    value = obj.(fieldName);
+end
+end
+
+function pituus = infer_measurement_offsets_from_fp(forwardProjection, param, subsets)
+if ~iscell(forwardProjection) || numel(forwardProjection) < subsets
+    error("mr_compare:MissingMeasurementOffsets", ...
+        "log_likelihood could not find opt.nMeas and could not infer subset lengths from storeFP.");
+end
+
+unit = measurement_offset_unit(param);
+subsetLengths = zeros(subsets, 1);
+for subsetIndex = 1:subsets
+    fp = forwardProjection{subsetIndex};
+    if isempty(fp)
+        error("mr_compare:MissingMeasurementOffsets", ...
+            "log_likelihood could not infer subset length because storeFP{%d} is empty.", subsetIndex);
+    end
+    subsetLength = double(numel(fp)) / unit;
+    if abs(subsetLength - round(subsetLength)) > 1e-6
+        error("mr_compare:MissingMeasurementOffsets", ...
+            "storeFP{%d} length (%d) is not divisible by the expected measurement block unit (%g).", ...
+            subsetIndex, numel(fp), unit);
+    end
+    subsetLengths(subsetIndex) = round(subsetLength);
+end
+pituus = [0; cumsum(subsetLengths)];
 end
 
 function sinogram = measurement_data(param)
@@ -219,6 +254,20 @@ reconstructTrues = isfield(param, "reconstruct_trues") && param.reconstruct_true
 reconstructScatter = isfield(param, "reconstruct_scatter") && param.reconstruct_scatter;
 tf = (randomsCorrection || scatterCorrection) && correctionsDuringReconstruction ...
     && ~reconstructTrues && ~reconstructScatter;
+end
+
+function unit = measurement_offset_unit(param)
+tofBins = 1;
+if isfield(param, "TOF") && param.TOF
+    if isfield(param, "TOF_bins") && ~isempty(param.TOF_bins)
+        tofBins = double(param.TOF_bins);
+    end
+end
+if isfield(param, "projector_type") && param.projector_type == 6
+    unit = double(param.nRowsD) * double(param.nColsD) * tofBins;
+else
+    unit = measurement_stride(param) * tofBins;
+end
 end
 
 function kerroin = measurement_stride(param)
