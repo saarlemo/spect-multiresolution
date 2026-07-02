@@ -1,4 +1,4 @@
-function [pz, recPar, opt, timing] = mr_compare_reconstruct(options, caseName, cfg)
+function [pz, recPar, opt, timing, fp] = mr_compare_reconstruct(options, caseName, cfg)
 %MR_COMPARE_RECONSTRUCT Run the appropriate OMEGA reconstruction entry point.
 
 if nargin < 2 || isempty(caseName)
@@ -34,7 +34,7 @@ if logIterationTiming
     tStart = tic;
     try
         diary(logFile);
-        [pz, recPar, opt] = local_reconstruct(options);
+        [pz, recPar, opt, fp] = local_reconstruct(options);
         timing.wallClockSeconds = toc(tStart);
         diary("off");
     catch ME
@@ -67,17 +67,16 @@ if logIterationTiming
     end
 else
     tStart = tic;
-    [pz, recPar, opt] = local_reconstruct(options);
+    [pz, recPar, opt, fp] = local_reconstruct(options);
     timing.wallClockSeconds = toc(tStart);
 end
 end
 
-function [pz, recPar, opt] = local_reconstruct(options)
+function [pz, recPar, opt, fp] = local_reconstruct(options)
 if isfield(options, "SPECT") && options.SPECT && exist("reconstructions_mainSPECT", "file") == 2
-    [pz, recPar, opt] = reconstructions_mainSPECT(options);
+    [pz, recPar, opt, fp] = reconstructions_mainSPECT(options);
 else
-    [pz, recPar] = reconstructions_main(options);
-    opt = struct("param", options);
+    [pz, recPar, opt, fp] = reconstructions_main(options);
 end
 end
 

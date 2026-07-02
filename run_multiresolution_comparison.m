@@ -25,9 +25,10 @@ end
 baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
-[referenceMetrics, updateMetrics] = mr_compare_split_metrics(cfg.metrics);
+[referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
 ownConvergedMetrics = referenceMetrics(lower(referenceMetrics) == "ssim");
 fullFovOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
+fullFovOptions = enable_projection_metrics(fullFovOptions, projectionMetrics, "full_fov");
 highRegion = mr_compare_high_resolution_region(baseOptions, fullFovOptions);
 attenuationMapFile = mr_compare_save_attenuation_map(baseOptions, cfg, fullFovOptions, highRegion);
 if cfg.stopAfterSavingAttenuationMap
@@ -66,7 +67,8 @@ iterationVolumes.referenceIteration = "true_ground_truth";
 iterationVolumes.referenceComparisons = struct( ...
     'trueGroundTruth', trueReference.enabled, ...
     'ownConverged', ~isempty(ownConvergedMetrics), ...
-    'previousIteration', ~isempty(updateMetrics));
+    'previousIteration', ~isempty(updateMetrics), ...
+    'measurements', ~isempty(projectionMetrics));
 iterationVolumes.highResolutionRegion = highRegion;
 methodSaveIterations = mr_compare_method_save_iterations(cfg);
 iterationVolumes.fullFovSliceImages = struct( ...
@@ -79,7 +81,7 @@ timingTables = {};
 timingSummary = table();
 
 fprintf("Running full-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
-[fullFovPz, fullFovRecPar, fullFovOpt, fullFovTiming] = mr_compare_reconstruct(fullFovOptions, "full_fov", cfg);
+[fullFovPz, fullFovRecPar, fullFovOpt, fullFovTiming, fullFovFp] = mr_compare_reconstruct(fullFovOptions, "full_fov", cfg);
 timingTables{end + 1} = fullFovTiming.iterationTiming;
 timingSummary = append_timing_summary(timingSummary, fullFovTiming);
 results.full_fov.recPar = fullFovRecPar;
@@ -114,6 +116,8 @@ for iter = cfg.comparisonIterations(:)'
     end
     records = append_previous_iteration_record(records, fullHigh, iterationVolumes.full_fov.volumes, ...
         fullFovInitial, methodSaveIterations, "full_fov", iter, NaN, updateMetrics);
+    records = append_projection_metric_record(records, fullFovFp, fullFovOpt, ...
+        "full_fov", iter, NaN, projectionMetrics);
     if iter == cfg.slicePlotIteration
         caseVolumes.full_fov = fullHigh;
         results.full_fov.highResolutionVolume = fullHigh;
@@ -130,7 +134,8 @@ end
 
 fprintf("Running truncated-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
 naiveOptions = mr_compare_make_naive_options(baseOptions, cfg);
-[naivePz, naiveRecPar, naiveOpt, naiveTiming] = mr_compare_reconstruct(naiveOptions, "naive", cfg);
+naiveOptions = enable_projection_metrics(naiveOptions, projectionMetrics, "naive");
+[naivePz, naiveRecPar, naiveOpt, naiveTiming, naiveFp] = mr_compare_reconstruct(naiveOptions, "naive", cfg);
 timingTables{end + 1} = naiveTiming.iterationTiming;
 timingSummary = append_timing_summary(timingSummary, naiveTiming);
 results.naive.recPar = naiveRecPar;
@@ -161,6 +166,8 @@ for iter = cfg.comparisonIterations(:)'
     end
     records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveInitial, ...
         methodSaveIterations, "naive", iter, NaN, updateMetrics);
+    records = append_projection_metric_record(records, naiveFp, naiveOpt, ...
+        "naive", iter, NaN, projectionMetrics);
     if iter == cfg.slicePlotIteration
         caseVolumes.naive = vol;
         naiveFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
@@ -181,8 +188,9 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
         factor, max(methodSaveIterations));
     mrOptions = mr_compare_make_multiresolution_options(baseOptions, cfg, factor);
     mrOptions.storeMultiResolution = true;
+    mrOptions = enable_projection_metrics(mrOptions, projectionMetrics, "multiresolution");
     fieldName = sprintf("multires_%dx", factor);
-    [mrPz, mrRecPar, mrOpt, mrTiming] = mr_compare_reconstruct(mrOptions, fieldName, cfg);
+    [mrPz, mrRecPar, mrOpt, mrTiming, mrFp] = mr_compare_reconstruct(mrOptions, fieldName, cfg);
     mrInitial = mr_compare_initial_volume(mrOptions, ...
         [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
     timingTables{end + 1} = mrTiming.iterationTiming; %#ok<AGROW>
@@ -209,6 +217,8 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
+        records = append_projection_metric_record(records, mrFp, mrOpt, ...
+            "multiresolution", iter, factor, projectionMetrics);
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
             if isempty(mrFull)
@@ -286,6 +296,18 @@ function records = append_metric_record(records, rec)
 records{end + 1, 1} = rec;
 end
 
+function options = enable_projection_metrics(options, projectionMetrics, caseName)
+if isempty(projectionMetrics)
+    return
+end
+if isfield(options, "implementation") && double(options.implementation) ~= 2
+    error("mr_compare:LogLikelihoodRequiresImplementation2", ...
+        "log_likelihood for %s requires implementation 2 because other storeFP paths may not return predicted counts.", ...
+        string(caseName));
+end
+options.storeFP = true;
+end
+
 function timingSummary = append_timing_summary(timingSummary, timing)
 row = mr_compare_timing_summary(timing);
 if isempty(timingSummary)
@@ -333,6 +355,15 @@ else
 end
 
 rec = mr_compare_update_metrics(previousVolume, currentVolume, modelName, iteration, factor, updateMetrics);
+records = append_metric_record(records, rec);
+end
+
+function records = append_projection_metric_record(records, forwardProjection, opt, modelName, iteration, factor, projectionMetrics)
+if isempty(projectionMetrics)
+    return
+end
+
+rec = mr_compare_log_likelihood(forwardProjection, opt, modelName, iteration, factor, projectionMetrics);
 records = append_metric_record(records, rec);
 end
 

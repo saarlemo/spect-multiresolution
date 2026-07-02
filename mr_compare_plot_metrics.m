@@ -121,6 +121,8 @@ elseif metricName == "cnr"
     label = "CNR";
 elseif metricName == "ssim"
     label = "SSIM";
+elseif metricName == "log_likelihood"
+    label = "Poisson log-likelihood";
 else
     label = metricName;
 end
@@ -136,6 +138,8 @@ elseif referenceType == "full_fov_converged"
     label = "Full-FOV converged reference";
 elseif referenceType == "previous_iteration"
     label = "Previous iteration";
+elseif referenceType == "measurements"
+    label = "Measurements";
 else
     label = strrep(referenceType, "_", " ");
 end

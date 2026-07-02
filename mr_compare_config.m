@@ -35,7 +35,9 @@ cfg.includeFullFovConvergence = false;
 % These map to options.multiResolutionScale = 1 ./ factors.
 cfg.multiResolutionVoxelFactors = [2 4 8];
 
-% Metrics are computed inside the original high-resolution FOV only.
+% Image metrics are computed inside the original high-resolution FOV only.
+% Add "log_likelihood" to compute the Poisson measurement log-likelihood
+% from implementation-2 storeFP output.
 cfg.metrics = ["ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
 
 % Slice export settings. Empty sliceIndex means center slice.
