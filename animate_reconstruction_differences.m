@@ -13,6 +13,8 @@ sliceIndex = []; % Empty selects the center of the high-resolution ROI.
 roiAnimationTitle = "High-resolution ROI difference";
 fullFovAnimationTitle = "Full-FOV difference";
 showColorbars = true;
+independentSliceColorScales = true;
+changeColorScalesByIteration = false;
 
 animationFrameRate = 3;
 animationFigureSize = [1500 900];
@@ -203,7 +205,7 @@ if isempty(fullIterations)
     error("No common saved full-FOV slice iterations were found.");
 end
 
-roiMaximumAbsoluteDifference = 0;
+roiMaximumAbsoluteDifference = zeros(numel(methodFields), numel(roiIterations));
 for methodIndex = 1:numel(methodFields)
     fieldName = methodFields(methodIndex);
     iterationsA = double(iterationVolumesA.(fieldName).iterations(:)');
@@ -222,16 +224,28 @@ for methodIndex = 1:numel(methodFields)
         end
         finiteValues = abs(imageDifference(isfinite(imageDifference)));
         if ~isempty(finiteValues)
-            roiMaximumAbsoluteDifference = max(roiMaximumAbsoluteDifference, max(finiteValues));
+            roiMaximumAbsoluteDifference(methodIndex, frameIndex) = max(finiteValues);
         end
     end
 end
-if roiMaximumAbsoluteDifference == 0
-    roiMaximumAbsoluteDifference = 1;
+if logical(independentSliceColorScales)
+    if ~logical(changeColorScalesByIteration)
+        roiColorLimitMagnitudes = repmat(max(roiMaximumAbsoluteDifference, [], 2), ...
+            1, numel(roiIterations));
+    else
+        roiColorLimitMagnitudes = roiMaximumAbsoluteDifference;
+    end
+elseif logical(changeColorScalesByIteration)
+    roiColorLimitMagnitudes = repmat(max(roiMaximumAbsoluteDifference, [], 1), ...
+        numel(methodFields), 1);
+else
+    roiColorLimitMagnitudes = repmat(max(roiMaximumAbsoluteDifference, [], "all"), ...
+        numel(methodFields), numel(roiIterations));
 end
-roiColorLimits = [-roiMaximumAbsoluteDifference roiMaximumAbsoluteDifference];
+roiColorLimitMagnitudes(~isfinite(roiColorLimitMagnitudes) ...
+    | roiColorLimitMagnitudes <= 0) = 1;
 
-fullMaximumAbsoluteDifference = 0;
+fullMaximumAbsoluteDifference = zeros(numel(methodFields), numel(fullIterations));
 for methodIndex = 1:numel(methodFields)
     fieldName = methodFields(methodIndex);
     for frameIndex = 1:numel(fullIterations)
@@ -241,14 +255,26 @@ for methodIndex = 1:numel(methodFields)
             - double(fullSlicesB.(fieldName)(:, :, indexB));
         finiteValues = abs(imageDifference(isfinite(imageDifference)));
         if ~isempty(finiteValues)
-            fullMaximumAbsoluteDifference = max(fullMaximumAbsoluteDifference, max(finiteValues));
+            fullMaximumAbsoluteDifference(methodIndex, frameIndex) = max(finiteValues);
         end
     end
 end
-if fullMaximumAbsoluteDifference == 0
-    fullMaximumAbsoluteDifference = 1;
+if logical(independentSliceColorScales)
+    if ~logical(changeColorScalesByIteration)
+        fullColorLimitMagnitudes = repmat(max(fullMaximumAbsoluteDifference, [], 2), ...
+            1, numel(fullIterations));
+    else
+        fullColorLimitMagnitudes = fullMaximumAbsoluteDifference;
+    end
+elseif logical(changeColorScalesByIteration)
+    fullColorLimitMagnitudes = repmat(max(fullMaximumAbsoluteDifference, [], 1), ...
+        numel(methodFields), 1);
+else
+    fullColorLimitMagnitudes = repmat(max(fullMaximumAbsoluteDifference, [], "all"), ...
+        numel(methodFields), numel(fullIterations));
 end
-fullColorLimits = [-fullMaximumAbsoluteDifference fullMaximumAbsoluteDifference];
+fullColorLimitMagnitudes(~isfinite(fullColorLimitMagnitudes) ...
+    | fullColorLimitMagnitudes <= 0) = 1;
 
 if logical(useLatexInterpreter)
     textInterpreter = "latex";
@@ -272,8 +298,9 @@ axesHandles = gobjects(1, numel(methodFields));
 imageHandles = gobjects(1, numel(methodFields));
 for methodIndex = 1:numel(methodFields)
     axesHandles(methodIndex) = nexttile(layout, methodIndex);
+    colorLimits = roiColorLimitMagnitudes(methodIndex, 1) * [-1 1];
     imageHandles(methodIndex) = imagesc(axesHandles(methodIndex), ...
-        zeros(size(firstRoiImage)), roiColorLimits);
+        zeros(size(firstRoiImage)), colorLimits);
     axis(axesHandles(methodIndex), "image");
     axis(axesHandles(methodIndex), "off");
     set(axesHandles(methodIndex), "Color", figureBackground, ...
@@ -304,7 +331,8 @@ for frameIndex = 1:numel(roiIterations)
             imageDifference = squeeze(volumeDifference(:, :, sliceIndex));
         end
         imageHandles(methodIndex).CData = imageDifference;
-        clim(axesHandles(methodIndex), roiColorLimits);
+        colorLimits = roiColorLimitMagnitudes(methodIndex, frameIndex) * [-1 1];
+        clim(axesHandles(methodIndex), colorLimits);
     end
     titleHandle.String = sprintf("%s, iteration %d", roiAnimationTitle, roiIterations(frameIndex));
     drawnow;
@@ -330,8 +358,9 @@ axesHandles = gobjects(1, numel(methodFields));
 imageHandles = gobjects(1, numel(methodFields));
 for methodIndex = 1:numel(methodFields)
     axesHandles(methodIndex) = nexttile(layout, methodIndex);
+    colorLimits = fullColorLimitMagnitudes(methodIndex, 1) * [-1 1];
     imageHandles(methodIndex) = imagesc(axesHandles(methodIndex), ...
-        zeros(size(firstFullImage)), fullColorLimits);
+        zeros(size(firstFullImage)), colorLimits);
     axis(axesHandles(methodIndex), "image");
     axis(axesHandles(methodIndex), "off");
     set(axesHandles(methodIndex), "Color", figureBackground, ...
@@ -353,7 +382,8 @@ for frameIndex = 1:numel(fullIterations)
         imageDifference = double(fullSlicesA.(fieldName)(:, :, indexA)) ...
             - double(fullSlicesB.(fieldName)(:, :, indexB));
         imageHandles(methodIndex).CData = imageDifference;
-        clim(axesHandles(methodIndex), fullColorLimits);
+        colorLimits = fullColorLimitMagnitudes(methodIndex, frameIndex) * [-1 1];
+        clim(axesHandles(methodIndex), colorLimits);
     end
     titleHandle.String = sprintf("%s, iteration %d", ...
         fullFovAnimationTitle, fullIterations(frameIndex));
