@@ -75,8 +75,92 @@ for rr = 1:numel(referenceTypes)
         mr_compare_export_figure(fig, plotFile, cfg.metricTimingFigureSize);
         plotFiles(end + 1, 1) = string(plotFile); %#ok<AGROW>
         close(fig);
+        if lower(string(metricName)) == "log_likelihood"
+            progressFile = plot_log_likelihood_progress(metricsTable, referenceRows, referenceTypes(rr), cfg, interpreter);
+            if strlength(progressFile) > 0
+                plotFiles(end + 1, 1) = progressFile; %#ok<AGROW>
+            end
+        end
     end
 end
+end
+
+function plotFile = plot_log_likelihood_progress(metricsTable, referenceRows, referenceType, cfg, interpreter)
+plotFile = "";
+fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
+hold on
+groups = unique(metricsTable.model(referenceRows), "stable");
+seriesIndex = 0;
+plotted = false;
+for gg = 1:numel(groups)
+    modelRows = referenceRows & metricsTable.model == groups(gg);
+    if groups(gg) == "multiresolution"
+        factors = unique(metricsTable.voxelFactor(modelRows & ~isnan(metricsTable.voxelFactor) ...
+            & isfinite(metricsTable.log_likelihood)));
+        for ff = 1:numel(factors)
+            rows = modelRows & metricsTable.voxelFactor == factors(ff) ...
+                & isfinite(metricsTable.log_likelihood);
+            [seriesIndex, didPlot] = plot_log_likelihood_progress_series( ...
+                metricsTable.iteration(rows), metricsTable.log_likelihood(rows), ...
+                sprintf("MR %dx", factors(ff)), seriesIndex);
+            plotted = plotted || didPlot;
+        end
+    else
+        rows = modelRows & isfinite(metricsTable.log_likelihood);
+        if groups(gg) == "full_fov"
+            label = "Full FOV";
+        elseif groups(gg) == "naive"
+            label = "Truncated FOV";
+        else
+            label = char(groups(gg));
+        end
+        [seriesIndex, didPlot] = plot_log_likelihood_progress_series( ...
+            metricsTable.iteration(rows), metricsTable.log_likelihood(rows), label, seriesIndex);
+        plotted = plotted || didPlot;
+    end
+end
+
+if ~plotted
+    close(fig);
+    return
+end
+xlabel("Iteration", "Interpreter", interpreter);
+ylabel("Normalized log-likelihood progress", "Interpreter", interpreter);
+grid on
+lgd = legend("Location", "best", "Interpreter", interpreter);
+set(lgd, "Color", "w", "TextColor", "k", "EdgeColor", [0.8 0.8 0.8]);
+mr_compare_apply_axes_text_options(cfg, gca);
+if cfg.showPlotTitles
+    title(reference_label(referenceType) + ": normalized log-likelihood progress", ...
+        "Interpreter", interpreter);
+end
+fileName = cfg.experimentName + "_" + referenceType + "_log_likelihood_normalized_progress.pdf";
+plotFile = string(fullfile(cfg.outputDir, fileName));
+mr_compare_export_figure(fig, plotFile, cfg.metricTimingFigureSize);
+close(fig);
+end
+
+function [seriesIndex, plotted] = plot_log_likelihood_progress_series(iterations, values, label, seriesIndex)
+plotted = false;
+valid = isfinite(iterations) & isfinite(values);
+iterations = double(iterations(valid));
+values = double(values(valid));
+if numel(values) < 2
+    return
+end
+[iterations, order] = sort(iterations);
+values = values(order);
+denominator = values(end) - values(1);
+if abs(denominator) <= eps(max(1, max(abs(values))))
+    progress = zeros(size(values));
+else
+    progress = (values - values(1)) ./ denominator;
+end
+seriesIndex = seriesIndex + 1;
+plot(iterations, progress, "-", ...
+    "Marker", metric_marker(seriesIndex), ...
+    "DisplayName", label);
+plotted = true;
 end
 
 function marker = metric_marker(seriesIndex)
