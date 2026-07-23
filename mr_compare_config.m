@@ -37,7 +37,11 @@ cfg.multiResolutionVoxelFactors = [2 4 8];
 
 % Image metrics are computed inside the original high-resolution FOV only.
 % Add "log_likelihood" to compute the Poisson measurement log-likelihood
-% from implementation-2 storeFP output.
+% from implementation-2 storeFP output. After a run, image/update metrics
+% can be changed and recomputed without reconstructing:
+%   mr_compare_recompute_metrics(resultsFile, newMetrics)
+% This uses the referenced high-resolution checkpoint MAT file. Existing
+% log-likelihood values are retained because projections are not saved.
 cfg.metrics = ["ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
 
 % Slice export settings. Empty sliceIndex means center slice.

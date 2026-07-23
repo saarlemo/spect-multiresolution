@@ -27,6 +27,5 @@ saveIterations = mr_compare_method_save_iterations(cfg);
 options.Niter = uint32(max(saveIterations));
 options.save_iter = false;
 options.saveNIter = uint32(saveIterations(:)' - 1);
-options = set_osem_only(options);
 options.x0 = mr_compare_initial_value(options, baseOptions, "truncated");
 end

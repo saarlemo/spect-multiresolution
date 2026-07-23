@@ -97,6 +97,7 @@ end
 fullFovInitial = mr_compare_initial_volume(fullFovOptions, ...
     [fullFovOptions.Nx, fullFovOptions.Ny, fullFovOptions.Nz]);
 fullFovInitial = mr_compare_crop_high_resolution_region(fullFovInitial, baseOptions, fullFovOptions);
+iterationVolumes.full_fov.initialVolume = fullFovInitial;
 fullFovConverged = mr_compare_get_saved_iteration_volume( ...
     iterationVolumes.full_fov.volumes, methodSaveIterations, cfg.groundTruthIterations);
 
@@ -149,6 +150,7 @@ if trueReference.enabled
 end
 naiveInitial = mr_compare_initial_volume(naiveOptions, ...
     [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
+iterationVolumes.naive.initialVolume = naiveInitial;
 naiveConverged = mr_compare_get_saved_iteration_volume( ...
     iterationVolumes.naive.volumes, methodSaveIterations, cfg.groundTruthIterations);
 
@@ -193,6 +195,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     [mrPz, mrRecPar, mrOpt, mrTiming, mrFp] = mr_compare_reconstruct(mrOptions, fieldName, cfg);
     mrInitial = mr_compare_initial_volume(mrOptions, ...
         [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
+    iterationVolumes.(fieldName).initialVolume = mrInitial;
     timingTables{end + 1} = mrTiming.iterationTiming; %#ok<AGROW>
     timingSummary = append_timing_summary(timingSummary, mrTiming);
     iterationVolumes.(fieldName).iterations = double(methodSaveIterations);
@@ -247,7 +250,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     end
 end
 
-results.metrics = metric_records_to_table(records);
+results.metrics = mr_compare_metric_records_to_table(records);
 results.metricsFile = "";
 results.iterationVolumeFile = "";
 results.resultsFile = "";
@@ -365,41 +368,4 @@ end
 
 rec = mr_compare_log_likelihood(forwardProjection, opt, modelName, iteration, factor, projectionMetrics);
 records = append_metric_record(records, rec);
-end
-
-function metricsTable = metric_records_to_table(records)
-if isempty(records)
-    metricsTable = table();
-    return
-end
-
-allFields = strings(0, 1);
-for ii = 1:numel(records)
-    allFields = unique([allFields; string(fieldnames(records{ii}))], "stable");
-end
-
-template = struct();
-for ii = 1:numel(allFields)
-    fieldName = char(allFields(ii));
-    if is_text_record_field(fieldName)
-        template.(fieldName) = "";
-    else
-        template.(fieldName) = NaN;
-    end
-end
-
-normalizedRecords = repmat(template, numel(records), 1);
-for ii = 1:numel(records)
-    recordFields = fieldnames(records{ii});
-    for jj = 1:numel(recordFields)
-        fieldName = recordFields{jj};
-        normalizedRecords(ii).(fieldName) = records{ii}.(fieldName);
-    end
-end
-
-metricsTable = struct2table(normalizedRecords);
-end
-
-function tf = is_text_record_field(fieldName)
-tf = any(string(fieldName) == ["referenceType" "model"]);
 end

@@ -139,7 +139,7 @@ options.x0 = ones(options.NxOrig, options.NyOrig, options.NzOrig);
 options.useMAD = true;
 options.useImages = true;
 
-options = set_osem_only(options);
+options.OSEM = true;
 options.enforcePositivity = true;
 options.lambda = 0;
 options.referenceImage = "";
