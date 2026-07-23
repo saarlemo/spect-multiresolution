@@ -60,20 +60,23 @@ img = extract_slice(volume, sliceDim, sliceIndex);
 if isempty(clim)
     clim = mr_compare_slice_clim(img, cfg);
 end
-imagesc(img, clim);
-axis image off
+ax = gca;
+mr_compare_vector_image(ax, img, clim);
+axis(ax, "image");
+axis(ax, "off");
 mr_compare_apply_colormap(cfg);
 if user_slice_clim_is_set(cfg)
-    mr_compare_apply_axes_text_options(cfg, gca);
+    mr_compare_apply_axes_text_options(cfg, ax);
 else
-    cb = colorbar;
-    mr_compare_apply_axes_text_options(cfg, gca, cb);
+    colorbarAxes = mr_compare_vector_colorbar(ax, clim);
+    mr_compare_apply_axes_text_options(cfg, ax);
+    mr_compare_apply_axes_text_options(cfg, colorbarAxes);
 end
 name = string(name);
 iterationText = string(reconstructionIteration);
 sliceText = string(sliceIndex);
 if cfg.showPlotTitles
-    title(plot_label(name) + " iteration " + iterationText + " slice " + sliceText, ...
+    title(ax, plot_label(name) + " iteration " + iterationText + " slice " + sliceText, ...
         "Interpreter", mr_compare_text_interpreter(cfg));
 end
 fileName = cfg.experimentName + "_" + plot_slug(name) + "_iter" + iterationText + "_slice.pdf";
@@ -107,7 +110,7 @@ value = size(caseVolumes.(caseNames{1}), sliceDim);
 end
 
 function label = plot_label(name)
-if name == "naive"
+if name == "truncated"
     label = "Truncated FOV";
 elseif name == "full_fov"
     label = "Full FOV";
@@ -119,7 +122,7 @@ end
 end
 
 function slug = plot_slug(name)
-if name == "naive"
+if name == "truncated"
     slug = "truncated";
 else
     slug = name;

@@ -128,9 +128,10 @@ try
         caseVolumes.full_fov = mr_compare_get_saved_iteration_volume( ...
             iterationVolumes.full_fov.volumes, iterationVolumes.full_fov.iterations, cfg.slicePlotIteration);
     end
-    if isfield(iterationVolumes, "naive")
-        caseVolumes.naive = mr_compare_get_saved_iteration_volume( ...
-            iterationVolumes.naive.volumes, iterationVolumes.naive.iterations, cfg.slicePlotIteration);
+    if isfield(iterationVolumes, "truncated")
+        caseVolumes.truncated = mr_compare_get_saved_iteration_volume( ...
+            iterationVolumes.truncated.volumes, ...
+            iterationVolumes.truncated.iterations, cfg.slicePlotIteration);
     end
 
     names = fieldnames(iterationVolumes);

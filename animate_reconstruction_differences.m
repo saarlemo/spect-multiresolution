@@ -68,7 +68,7 @@ end
 iterationVolumesA = loadedA.iterationVolumes;
 iterationVolumesB = loadedB.iterationVolumes;
 
-requiredFields = ["full_fov", "naive"];
+requiredFields = ["full_fov", "truncated"];
 for requiredIndex = 1:numel(requiredFields)
     fieldName = requiredFields(requiredIndex);
     if ~isfield(iterationVolumesA, fieldName) || ~isfield(iterationVolumesB, fieldName)
@@ -96,7 +96,7 @@ for methodIndex = 1:numel(multiresFieldsA)
 end
 [multiresFactors, factorOrder] = sort(multiresFactors);
 multiresFields = multiresFieldsA(factorOrder);
-methodFields = ["full_fov", "naive", multiresFields(:)'];
+methodFields = ["full_fov", "truncated", multiresFields(:)'];
 methodLabels = strings(size(methodFields));
 methodLabels(1:2) = ["Full-FOV", "Truncated FOV"];
 for methodIndex = 1:numel(multiresFields)

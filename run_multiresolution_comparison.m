@@ -26,7 +26,6 @@ baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
 [referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
-ownConvergedMetrics = referenceMetrics(lower(referenceMetrics) == "ssim");
 fullFovOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
 fullFovOptions = enable_projection_metrics(fullFovOptions, projectionMetrics, "full_fov");
 highRegion = mr_compare_high_resolution_region(baseOptions, fullFovOptions);
@@ -43,7 +42,7 @@ trueReference = mr_compare_load_ground_truth(cfg, baseOptions, fullFovOptions);
 if trueReference.enabled
     highRegion = trueReference.highResolutionRegion;
 elseif ~isempty(referenceMetrics)
-    error("Reference metrics %s require cfg.groundTruthFile. The suite no longer reconstructs a full-FOV converged reference.", ...
+    error("Reference metrics %s require cfg.groundTruthFile.", ...
         strjoin(string(referenceMetrics), ", "));
 end
 [cnrContext, metricConfig] = mr_compare_prepare_cnr_context(cfg, referenceMetrics, baseOptions, fullFovOptions);
@@ -63,10 +62,11 @@ end
 records = {};
 caseVolumes = struct();
 iterationVolumes = struct();
+forwardProjections = struct();
+activeUnknownTables = {};
 iterationVolumes.referenceIteration = "true_ground_truth";
 iterationVolumes.referenceComparisons = struct( ...
     'trueGroundTruth', trueReference.enabled, ...
-    'ownConverged', ~isempty(ownConvergedMetrics), ...
     'previousIteration', ~isempty(updateMetrics), ...
     'measurements', ~isempty(projectionMetrics));
 iterationVolumes.highResolutionRegion = highRegion;
@@ -87,9 +87,16 @@ timingSummary = append_timing_summary(timingSummary, fullFovTiming);
 results.full_fov.recPar = fullFovRecPar;
 results.full_fov.options = fullFovOpt.param;
 results.full_fov.timing = fullFovTiming;
+results.full_fov.activeUnknowns = mr_compare_active_unknowns( ...
+    fullFovOpt, "full_fov", NaN);
+activeUnknownTables{end + 1, 1} = results.full_fov.activeUnknowns;
+print_active_unknown_summary(results.full_fov.activeUnknowns, "full_fov");
 iterationVolumes.full_fov.iterations = double(methodSaveIterations);
 iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations( ...
     fullFovPz, methodSaveIterations, baseOptions, fullFovOptions);
+if ~isempty(projectionMetrics)
+    forwardProjections.full_fov = pack_forward_projection_data(fullFovFp, fullFovOpt);
+end
 if trueReference.enabled
     iterationVolumes.full_fov.referenceVolume = trueReference.highResolutionVolume;
     results.full_fov.referenceVolume = trueReference.highResolutionVolume;
@@ -98,8 +105,6 @@ fullFovInitial = mr_compare_initial_volume(fullFovOptions, ...
     [fullFovOptions.Nx, fullFovOptions.Ny, fullFovOptions.Nz]);
 fullFovInitial = mr_compare_crop_high_resolution_region(fullFovInitial, baseOptions, fullFovOptions);
 iterationVolumes.full_fov.initialVolume = fullFovInitial;
-fullFovConverged = mr_compare_get_saved_iteration_volume( ...
-    iterationVolumes.full_fov.volumes, methodSaveIterations, cfg.groundTruthIterations);
 
 for iter = cfg.comparisonIterations(:)'
     fullVol = mr_compare_get_saved_iteration_volume(fullFovPz, methodSaveIterations, iter);
@@ -108,11 +113,6 @@ for iter = cfg.comparisonIterations(:)'
     if trueReference.enabled && ~isempty(referenceMetrics)
         rec = mr_compare_metrics(trueReference.highResolutionVolume, fullHigh, "full_fov", iter, NaN, ...
             referenceMetrics, "true_ground_truth", metricConfig);
-        records = append_metric_record(records, rec);
-    end
-    if ~isempty(ownConvergedMetrics)
-        rec = mr_compare_metrics(fullFovConverged, fullHigh, "full_fov", iter, NaN, ...
-            ownConvergedMetrics, "own_converged", cfg);
         records = append_metric_record(records, rec);
     end
     records = append_previous_iteration_record(records, fullHigh, iterationVolumes.full_fov.volumes, ...
@@ -134,55 +134,56 @@ for iter = methodSaveIterations(:)'
 end
 
 fprintf("Running truncated-FOV model (%d iterations, saved checkpoints)\n", max(methodSaveIterations));
-naiveOptions = mr_compare_make_naive_options(baseOptions, cfg, highRegion);
-naiveOptions = enable_projection_metrics(naiveOptions, projectionMetrics, "naive");
-[naivePz, naiveRecPar, naiveOpt, naiveTiming, naiveFp] = mr_compare_reconstruct(naiveOptions, "naive", cfg);
-timingTables{end + 1} = naiveTiming.iterationTiming;
-timingSummary = append_timing_summary(timingSummary, naiveTiming);
-results.naive.recPar = naiveRecPar;
-results.naive.options = naiveOpt.param;
-results.naive.timing = naiveTiming;
-iterationVolumes.naive.iterations = double(methodSaveIterations);
-iterationVolumes.naive.volumes = mr_compare_stack_saved_iterations(naivePz, methodSaveIterations);
-if trueReference.enabled
-    iterationVolumes.naive.referenceVolume = trueReference.highResolutionVolume;
-    results.naive.referenceVolume = trueReference.highResolutionVolume;
+truncatedOptions = mr_compare_make_truncated_options(baseOptions, cfg, highRegion);
+truncatedOptions = enable_projection_metrics(truncatedOptions, projectionMetrics, "truncated");
+[truncatedPz, truncatedRecPar, truncatedOpt, truncatedTiming, truncatedFp] = ...
+    mr_compare_reconstruct(truncatedOptions, "truncated", cfg);
+timingTables{end + 1} = truncatedTiming.iterationTiming;
+timingSummary = append_timing_summary(timingSummary, truncatedTiming);
+results.truncated.recPar = truncatedRecPar;
+results.truncated.options = truncatedOpt.param;
+results.truncated.timing = truncatedTiming;
+results.truncated.activeUnknowns = mr_compare_active_unknowns( ...
+    truncatedOpt, "truncated", NaN);
+activeUnknownTables{end + 1, 1} = results.truncated.activeUnknowns;
+print_active_unknown_summary(results.truncated.activeUnknowns, "truncated");
+iterationVolumes.truncated.iterations = double(methodSaveIterations);
+iterationVolumes.truncated.volumes = mr_compare_stack_saved_iterations(truncatedPz, methodSaveIterations);
+if ~isempty(projectionMetrics)
+    forwardProjections.truncated = pack_forward_projection_data(truncatedFp, truncatedOpt);
 end
-naiveInitial = mr_compare_initial_volume(naiveOptions, ...
+if trueReference.enabled
+    iterationVolumes.truncated.referenceVolume = trueReference.highResolutionVolume;
+    results.truncated.referenceVolume = trueReference.highResolutionVolume;
+end
+truncatedInitial = mr_compare_initial_volume(truncatedOptions, ...
     [baseOptions.NxOrig, baseOptions.NyOrig, baseOptions.NzOrig]);
-iterationVolumes.naive.initialVolume = naiveInitial;
-naiveConverged = mr_compare_get_saved_iteration_volume( ...
-    iterationVolumes.naive.volumes, methodSaveIterations, cfg.groundTruthIterations);
+iterationVolumes.truncated.initialVolume = truncatedInitial;
 
 for iter = cfg.comparisonIterations(:)'
-    vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
+    vol = mr_compare_get_saved_iteration_volume(iterationVolumes.truncated.volumes, methodSaveIterations, iter);
     if trueReference.enabled && ~isempty(referenceMetrics)
-        rec = mr_compare_metrics(trueReference.highResolutionVolume, vol, "naive", iter, NaN, ...
+        rec = mr_compare_metrics(trueReference.highResolutionVolume, vol, "truncated", iter, NaN, ...
             referenceMetrics, "true_ground_truth", metricConfig);
         records = append_metric_record(records, rec);
     end
-    if ~isempty(ownConvergedMetrics)
-        rec = mr_compare_metrics(naiveConverged, vol, "naive", iter, NaN, ...
-            ownConvergedMetrics, "own_converged", cfg);
-        records = append_metric_record(records, rec);
-    end
-    records = append_previous_iteration_record(records, vol, iterationVolumes.naive.volumes, naiveInitial, ...
-        methodSaveIterations, "naive", iter, NaN, updateMetrics);
-    records = append_projection_metric_record(records, naiveFp, naiveOpt, ...
-        "naive", iter, NaN, projectionMetrics);
+    records = append_previous_iteration_record(records, vol, iterationVolumes.truncated.volumes, truncatedInitial, ...
+        methodSaveIterations, "truncated", iter, NaN, updateMetrics);
+    records = append_projection_metric_record(records, truncatedFp, truncatedOpt, ...
+        "truncated", iter, NaN, projectionMetrics);
     if iter == cfg.slicePlotIteration
-        caseVolumes.naive = vol;
-        naiveFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
+        caseVolumes.truncated = vol;
+        truncatedFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
         results.fullTruncatedReconSlice = mr_compare_full_recon_slice( ...
-            naiveFull, highRegion, cfg, iter);
+            truncatedFull, highRegion, cfg, iter);
     end
 end
 for iter = methodSaveIterations(:)'
-    vol = mr_compare_get_saved_iteration_volume(iterationVolumes.naive.volumes, methodSaveIterations, iter);
-    naiveFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
-    sliceData = mr_compare_full_recon_slice(naiveFull, highRegion, cfg, iter);
+    vol = mr_compare_get_saved_iteration_volume(iterationVolumes.truncated.volumes, methodSaveIterations, iter);
+    truncatedFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
+    sliceData = mr_compare_full_recon_slice(truncatedFull, highRegion, cfg, iter);
     iterationVolumes.fullFovSliceImages = append_full_fov_slice_image( ...
-        iterationVolumes.fullFovSliceImages, "naive", sliceData, methodSaveIterations, iter);
+        iterationVolumes.fullFovSliceImages, "truncated", sliceData, methodSaveIterations, iter);
 end
 
 for factor = cfg.multiResolutionVoxelFactors(:)'
@@ -200,22 +201,18 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     timingSummary = append_timing_summary(timingSummary, mrTiming);
     iterationVolumes.(fieldName).iterations = double(methodSaveIterations);
     iterationVolumes.(fieldName).volumes = mr_compare_stack_saved_iterations(mrPz, methodSaveIterations);
+    if ~isempty(projectionMetrics)
+        forwardProjections.(fieldName) = pack_forward_projection_data(mrFp, mrOpt);
+    end
     if trueReference.enabled
         iterationVolumes.(fieldName).referenceVolume = trueReference.highResolutionVolume;
     end
-    mrConverged = mr_compare_get_saved_iteration_volume( ...
-        iterationVolumes.(fieldName).volumes, methodSaveIterations, cfg.groundTruthIterations);
     for iter = cfg.comparisonIterations(:)'
         mrFull = [];
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
         if trueReference.enabled && ~isempty(referenceMetrics)
             rec = mr_compare_metrics(trueReference.highResolutionVolume, mrHigh, "multiresolution", iter, factor, ...
                 referenceMetrics, "true_ground_truth", metricConfig);
-            records = append_metric_record(records, rec);
-        end
-        if ~isempty(ownConvergedMetrics)
-            rec = mr_compare_metrics(mrConverged, mrHigh, "multiresolution", iter, factor, ...
-                ownConvergedMetrics, "own_converged", cfg);
             records = append_metric_record(records, rec);
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
@@ -244,6 +241,10 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     results.(fieldName).recPar = mrRecPar;
     results.(fieldName).options = mrOpt.param;
     results.(fieldName).timing = mrTiming;
+    results.(fieldName).activeUnknowns = mr_compare_active_unknowns( ...
+        mrOpt, "multiresolution", factor);
+    activeUnknownTables{end + 1, 1} = results.(fieldName).activeUnknowns; %#ok<AGROW>
+    print_active_unknown_summary(results.(fieldName).activeUnknowns, fieldName);
     results.(fieldName).highResolutionVolume = caseVolumes.(fieldName);
     if trueReference.enabled
         results.(fieldName).referenceVolume = trueReference.highResolutionVolume;
@@ -257,6 +258,8 @@ results.resultsFile = "";
 results.sliceVolumes = caseVolumes;
 results.iterationTiming = vertcat(timingTables{:});
 results.reconstructionTiming = timingSummary;
+results.activeUnknowns = vertcat(activeUnknownTables{:});
+results.activeUnknownsFile = "";
 results.iterationTimingFile = "";
 results.reconstructionTimingFile = "";
 results.iterationTimingPlotFile = "";
@@ -265,6 +268,10 @@ if ~isempty(results.metrics) && height(results.metrics) > 0
     writetable(results.metrics, metricsFile);
     results.metricsFile = string(metricsFile);
 end
+
+activeUnknownsFile = fullfile(cfg.outputDir, cfg.experimentName + "_active_unknowns.csv");
+writetable(results.activeUnknowns, activeUnknownsFile);
+results.activeUnknownsFile = string(activeUnknownsFile);
 
 if cfg.logIterationTiming
     timingFile = cfg.iterationTimingFile;
@@ -285,7 +292,7 @@ iterationVolumeFile = cfg.highResolutionIterationVolumeFile;
 if strlength(string(iterationVolumeFile)) == 0
     iterationVolumeFile = fullfile(cfg.outputDir, cfg.experimentName + "_highres_iterations.mat");
 end
-save(iterationVolumeFile, "iterationVolumes", "-v7.3");
+save(iterationVolumeFile, "iterationVolumes", "forwardProjections", "-v7.3");
 results.iterationVolumeFile = string(iterationVolumeFile);
 
 resultsFile = fullfile(cfg.outputDir, cfg.experimentName + "_results.mat");
@@ -368,4 +375,52 @@ end
 
 rec = mr_compare_log_likelihood(forwardProjection, opt, modelName, iteration, factor, projectionMetrics);
 records = append_metric_record(records, rec);
+end
+
+function data = pack_forward_projection_data(forwardProjection, opt)
+data = struct();
+data.values = gather_forward_projection(forwardProjection);
+nMeas = struct_or_object_value(opt, "nMeas");
+if ~isempty(nMeas)
+    data.nMeas = nMeas;
+end
+end
+
+function output = gather_forward_projection(input)
+if iscell(input)
+    output = cell(size(input));
+    for ii = 1:numel(input)
+        output{ii} = gather_forward_projection(input{ii});
+    end
+elseif isa(input, "gpuArray")
+    output = gather(input);
+else
+    output = input;
+end
+end
+
+function value = struct_or_object_value(input, fieldName)
+value = [];
+if isstruct(input) && isfield(input, fieldName)
+    value = input.(fieldName);
+elseif isobject(input) && isprop(input, fieldName)
+    value = input.(fieldName);
+end
+end
+
+function print_active_unknown_summary(report, caseName)
+partitions = unique(report.partition, "stable");
+for partition = partitions(:)'
+    rows = report.partition == partition;
+    firstRow = find(rows, 1, "first");
+    fprintf("Active unknowns for %s partition %d: %.0f / %.0f\n", ...
+        string(caseName), partition, ...
+        report.methodActiveVoxels(firstRow), report.methodTotalVoxels(firstRow));
+    partitionRows = find(rows);
+    for row = partitionRows(:)'
+        fprintf("  volume %d (%s): %.0f / %.0f\n", ...
+            report.volumeIndex(row), report.volumeRole(row), ...
+            report.activeVoxels(row), report.totalVoxels(row));
+    end
+end
 end

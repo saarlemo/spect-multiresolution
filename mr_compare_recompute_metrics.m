@@ -4,12 +4,12 @@ function results = mr_compare_recompute_metrics(resultsFile, metrics)
 % Usage:
 %   results = mr_compare_recompute_metrics("experiment_results.mat");
 %   results = mr_compare_recompute_metrics("experiment_results.mat", ...
-%       ["ssim", "rmse", "cnr"]);
+%       ["ms_ssim", "rmse", "cnr"]);
 %
-% Image-domain and update metrics are recomputed without running a
-% reconstruction. Measurement-domain log-likelihood values cannot be
-% reconstructed from image checkpoints; when requested, their existing
-% rows are retained from the results file.
+% Image-domain, update, and measurement-domain log-likelihood metrics are
+% recomputed without running a reconstruction when the checkpoint MAT file
+% contains stored forward projections. Results from older runs retain their
+% existing log-likelihood rows because those files lack the projections.
 
 arguments
     resultsFile (1, 1) string
@@ -38,21 +38,32 @@ if ~isempty(metrics)
 end
 cfg = mr_compare_finalize_config(cfg);
 results.config = cfg;
+[referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
 
 iterationVolumeFile = resolve_iteration_volume_file(results, resultsFile, cfg);
-loadedIterations = load(iterationVolumeFile, "iterationVolumes");
+fileVariables = whos("-file", iterationVolumeFile);
+availableVariables = string({fileVariables.name});
+if ~isempty(projectionMetrics) && any(availableVariables == "forwardProjections")
+    loadedIterations = load(iterationVolumeFile, "iterationVolumes", "forwardProjections");
+else
+    loadedIterations = load(iterationVolumeFile, "iterationVolumes");
+end
 if ~isfield(loadedIterations, "iterationVolumes")
     error("mr_compare:InvalidIterationVolumeFile", ...
         "Expected a struct named 'iterationVolumes' in %s.", iterationVolumeFile);
 end
 iterationVolumes = loadedIterations.iterationVolumes;
+forwardProjections = struct();
+if isfield(loadedIterations, "forwardProjections") ...
+        && isstruct(loadedIterations.forwardProjections)
+    forwardProjections = loadedIterations.forwardProjections;
+end
 
-[referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
-ownConvergedMetrics = referenceMetrics(lower(referenceMetrics) == "ssim");
 [trueReference, metricConfig] = saved_reference_context(results, referenceMetrics);
 
 records = {};
 caseNames = saved_case_names(iterationVolumes);
+[results, activeUnknownReport] = collect_saved_active_unknowns(results, caseNames);
 for ii = 1:numel(caseNames)
     fieldName = caseNames(ii);
     [modelName, factor] = case_metadata(fieldName);
@@ -60,11 +71,6 @@ for ii = 1:numel(caseNames)
     validate_case_data(caseData, fieldName);
 
     savedIterations = double(caseData.iterations(:)');
-    convergedVolume = [];
-    if ~isempty(ownConvergedMetrics)
-        convergedVolume = get_checkpoint( ...
-            caseData.volumes, savedIterations, cfg.groundTruthIterations, fieldName);
-    end
 
     for iteration = cfg.comparisonIterations(:)'
         currentVolume = get_checkpoint( ...
@@ -75,12 +81,6 @@ for ii = 1:numel(caseNames)
                 trueReference.highResolutionVolume, currentVolume, ...
                 modelName, iteration, factor, referenceMetrics, ...
                 "true_ground_truth", metricConfig);
-            records{end + 1, 1} = rec; %#ok<AGROW>
-        end
-        if ~isempty(ownConvergedMetrics)
-            rec = mr_compare_metrics( ...
-                convergedVolume, currentVolume, modelName, iteration, ...
-                factor, ownConvergedMetrics, "own_converged", cfg);
             records{end + 1, 1} = rec; %#ok<AGROW>
         end
         if ~isempty(updateMetrics)
@@ -94,9 +94,20 @@ for ii = 1:numel(caseNames)
     end
 end
 
-records = append_saved_projection_records(records, results, projectionMetrics);
+[records, projectionMetricsRecomputed] = append_recomputed_projection_records( ...
+    records, results, forwardProjections, caseNames, cfg, projectionMetrics);
+if ~projectionMetricsRecomputed
+    records = append_saved_projection_records(records, results, projectionMetrics);
+end
 results.metrics = mr_compare_metric_records_to_table(records);
 results.iterationVolumeFile = string(iterationVolumeFile);
+if ~isempty(activeUnknownReport)
+    results.activeUnknowns = activeUnknownReport;
+    activeUnknownsFile = fullfile( ...
+        fileparts(resultsFile), string(cfg.experimentName) + "_active_unknowns.csv");
+    writetable(activeUnknownReport, activeUnknownsFile);
+    results.activeUnknownsFile = string(activeUnknownsFile);
+end
 
 metricsFile = resolve_metrics_file(results, resultsFile, cfg);
 if ~isempty(results.metrics) && height(results.metrics) > 0
@@ -175,9 +186,25 @@ if any(lower(string(referenceMetrics)) == "cnr")
 end
 end
 
+function [results, report] = collect_saved_active_unknowns(results, caseNames)
+reports = cell(numel(caseNames), 1);
+for ii = 1:numel(caseNames)
+    fieldName = caseNames(ii);
+    if ~isfield(results, fieldName) || ~isfield(results.(fieldName), "options")
+        report = table();
+        return
+    end
+    [modelName, factor] = case_metadata(fieldName);
+    reports{ii} = mr_compare_active_unknowns( ...
+        results.(fieldName).options, modelName, factor);
+    results.(fieldName).activeUnknowns = reports{ii};
+end
+report = vertcat(reports{:});
+end
+
 function names = saved_case_names(iterationVolumes)
 allNames = string(fieldnames(iterationVolumes));
-isCase = ismember(allNames, ["full_fov" "naive"]) ...
+isCase = ismember(allNames, ["full_fov" "truncated"]) ...
     | startsWith(allNames, "multires_");
 names = allNames(isCase);
 if isempty(names)
@@ -191,8 +218,8 @@ switch fieldName
     case "full_fov"
         modelName = "full_fov";
         factor = NaN;
-    case "naive"
-        modelName = "naive";
+    case "truncated"
+        modelName = "truncated";
         factor = NaN;
     otherwise
         token = regexp(fieldName, "^multires_([0-9.]+)x$", "tokens", "once");
@@ -236,6 +263,44 @@ if iteration == 1
 end
 previousVolume = get_checkpoint( ...
     caseData.volumes, savedIterations, iteration - 1, fieldName);
+end
+
+function [records, recomputed] = append_recomputed_projection_records( ...
+        records, results, forwardProjections, caseNames, cfg, projectionMetrics)
+recomputed = isempty(projectionMetrics);
+if recomputed
+    return
+end
+
+for ii = 1:numel(caseNames)
+    fieldName = caseNames(ii);
+    if ~isfield(forwardProjections, fieldName) ...
+            || ~isstruct(forwardProjections.(fieldName)) ...
+            || ~isfield(forwardProjections.(fieldName), "values") ...
+            || isempty(forwardProjections.(fieldName).values) ...
+            || ~isfield(results, fieldName) ...
+            || ~isfield(results.(fieldName), "options")
+        recomputed = false;
+        return
+    end
+end
+
+for ii = 1:numel(caseNames)
+    fieldName = caseNames(ii);
+    projectionData = forwardProjections.(fieldName);
+    [modelName, factor] = case_metadata(fieldName);
+    projectionOptions = struct("param", results.(fieldName).options);
+    if isfield(projectionData, "nMeas") && ~isempty(projectionData.nMeas)
+        projectionOptions.nMeas = projectionData.nMeas;
+    end
+    for iteration = cfg.comparisonIterations(:)'
+        rec = mr_compare_log_likelihood( ...
+            projectionData.values, projectionOptions, ...
+            modelName, iteration, factor, projectionMetrics);
+        records{end + 1, 1} = rec; %#ok<AGROW>
+    end
+end
+recomputed = true;
 end
 
 function records = append_saved_projection_records(records, results, projectionMetrics)

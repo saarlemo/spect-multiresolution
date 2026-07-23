@@ -51,8 +51,8 @@ for metric = metrics(:)'
                 c = corrcoef(ref, est);
                 rec.corr = c(1, 2);
             end
-        case "ssim"
-            rec.ssim = mr_compare_slice_ssim(reference, estimate);
+        case {"ms_ssim", "ssim"}
+            rec.ms_ssim = mr_compare_ms_ssim(reference, estimate);
         case "cnr"
             rec.cnr = mr_compare_cnr(reference, estimate, cfg);
     end

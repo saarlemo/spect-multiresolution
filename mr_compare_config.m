@@ -9,7 +9,7 @@ cfg.outputDir = fullfile(pwd, "MultiResComparisonResults");
 cfg.reconstructionIterations = 80;
 cfg.groundTruthIterations = cfg.reconstructionIterations; % Legacy alias.
 
-% True reference image for reference metrics such as SSIM/RMSE/NRMSE.
+% True reference image for reference metrics such as MS-SSIM/RMSE/NRMSE.
 % The MAT variable may be a full-FOV high-resolution volume or only the
 % high-resolution ROI. Leave groundTruthVariable empty to auto-detect the
 % first numeric array in the MAT file.
@@ -27,10 +27,6 @@ cfg.stopAfterSavingAttenuationMap = false;
 % Checkpoints for truncated-FOV and multiresolution comparisons.
 cfg.comparisonIterations = [1 2 4 8 16 32];
 
-% Legacy option retained for old scripts. The suite no longer reconstructs
-% a full-FOV converged image as a reference.
-cfg.includeFullFovConvergence = false;
-
 % Multiresolution voxel sizes relative to the high-resolution voxel.
 % These map to options.multiResolutionScale = 1 ./ factors.
 cfg.multiResolutionVoxelFactors = [2 4 8];
@@ -40,9 +36,9 @@ cfg.multiResolutionVoxelFactors = [2 4 8];
 % from implementation-2 storeFP output. After a run, image/update metrics
 % can be changed and recomputed without reconstructing:
 %   mr_compare_recompute_metrics(resultsFile, newMetrics)
-% This uses the referenced high-resolution checkpoint MAT file. Existing
-% log-likelihood values are retained because projections are not saved.
-cfg.metrics = ["ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
+% This uses the referenced checkpoint MAT file, including stored forward
+% projections when log-likelihood was enabled during reconstruction.
+cfg.metrics = ["ms_ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
 
 % Slice export settings. Empty sliceIndex means center slice.
 % Empty slicePlotIteration uses the largest requested comparison iteration.

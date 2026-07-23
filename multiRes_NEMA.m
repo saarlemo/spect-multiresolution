@@ -1,6 +1,6 @@
-%% Main script for Veriton multiresolution vs naive truncation comparison
+%% Main script for Veriton multiresolution vs truncated-FOV comparison
 % This script is ready to run from the repository root or from this folder.
-% It creates full-FOV high-resolution OSEM, naive truncated OSEM,
+% It creates full-FOV high-resolution OSEM, truncated-FOV OSEM,
 % and multiresolution OSEM reconstructions with 2x, 4x, and 8x voxels.
 
 clear
@@ -21,9 +21,9 @@ cfg.experimentName = "NEMA";
 % or override the factory here.
 cfg.optionsFactory = @NEMA_veriton_options;
 
-cfg.metrics = ["cnr", "ssim", "log_likelihood"];
+cfg.metrics = ["cnr", "ms_ssim", "log_likelihood"];
 
-% True-reference MAT file for SSIM/RMSE-style metrics. For the experimental
+% True-reference MAT file for MS-SSIM/RMSE-style metrics. For the experimental
 % phantom, set cfg.saveAttenuationMap = true first to save a scanner-grid
 % aligned CT template, edit that MAT file into activity values, then use it here.
 cfg.groundTruthFile = "MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat";
@@ -43,7 +43,7 @@ cfg.useSaveNIter = true;
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
 % Example: cfg.sliceClim = [0 700];
-% Slice plots use this OSEM iteration for full-FOV, naive, and multires.
+% Slice plots use this OSEM iteration for full-FOV, truncated, and multires.
 cfg.shareSliceColorScale = false;
 cfg.slicePlotIteration = 8;
 cfg.sliceIndex = 12;
@@ -65,7 +65,7 @@ cfg.plotIterationTiming = true;
 results = run_multiresolution_comparison(cfg);
 %%
 plotResults = results;
-plotResults.metrics(plotResults.metrics.model == "naive", :) = [];
+plotResults.metrics(plotResults.metrics.model == "truncated", :) = [];
 plotFiles = mr_compare_plot_results(plotResults);
 %%
 

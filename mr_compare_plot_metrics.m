@@ -46,7 +46,7 @@ for rr = 1:numel(referenceTypes)
                 end
                 if groups(gg) == "full_fov"
                     label = "Full FOV";
-                elseif groups(gg) == "naive"
+                elseif groups(gg) == "truncated"
                     label = "Truncated FOV";
                 else
                     label = char(groups(gg));
@@ -59,7 +59,9 @@ for rr = 1:numel(referenceTypes)
         end
         xlabel("Iteration", "Interpreter", interpreter);
         ylabel(metric_label(metricName), "Interpreter", interpreter);
-        if use_log_y_axis(metricName)
+        if lower(string(metricName)) == "ms_ssim"
+            ylim([0 1]);
+        elseif use_log_y_axis(metricName)
             set(gca, "YScale", "log");
         end
         grid on
@@ -109,7 +111,7 @@ for gg = 1:numel(groups)
         rows = modelRows & isfinite(metricsTable.log_likelihood);
         if groups(gg) == "full_fov"
             label = "Full FOV";
-        elseif groups(gg) == "naive"
+        elseif groups(gg) == "truncated"
             label = "Truncated FOV";
         else
             label = char(groups(gg));
@@ -203,8 +205,8 @@ elseif metricName == "relative_update_rmse"
     label = "Relative update RMSE";
 elseif metricName == "cnr"
     label = "CNR";
-elseif metricName == "ssim"
-    label = "SSIM";
+elseif metricName == "ms_ssim"
+    label = "MS-SSIM";
 elseif metricName == "log_likelihood"
     label = "Poisson log-likelihood";
 else
@@ -216,10 +218,6 @@ function label = reference_label(referenceType)
 referenceType = string(referenceType);
 if referenceType == "true_ground_truth"
     label = "True ground truth";
-elseif referenceType == "own_converged"
-    label = "Own converged reference";
-elseif referenceType == "full_fov_converged"
-    label = "Full-FOV converged reference";
 elseif referenceType == "previous_iteration"
     label = "Previous iteration";
 elseif referenceType == "measurements"

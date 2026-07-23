@@ -28,20 +28,23 @@ if isscalar(cfg.sliceFigureSize)
 end
 plotFile = string(fullfile(cfg.outputDir, cfg.experimentName + "_" + string(fileStem) + ".pdf"));
 fig = mr_compare_create_figure(cfg.sliceFigureSize);
-imagesc(sliceData.image, full_recon_clim(sliceData.image, cfg));
-axis image off
+ax = gca;
+mr_compare_vector_image(ax, sliceData.image, full_recon_clim(sliceData.image, cfg));
+axis(ax, "image");
+axis(ax, "off");
 mr_compare_apply_colormap(cfg);
 if user_slice_clim_is_set(cfg)
-    mr_compare_apply_axes_text_options(cfg, gca);
+    mr_compare_apply_axes_text_options(cfg, ax);
 else
-    cb = colorbar;
-    mr_compare_apply_axes_text_options(cfg, gca, cb);
+    colorbarAxes = mr_compare_vector_colorbar(ax, full_recon_clim(sliceData.image, cfg));
+    mr_compare_apply_axes_text_options(cfg, ax);
+    mr_compare_apply_axes_text_options(cfg, colorbarAxes);
 end
-hold on
-rectangle("Position", sliceData.highResolutionRectangle, ...
+hold(ax, "on");
+rectangle(ax, "Position", sliceData.highResolutionRectangle, ...
     "EdgeColor", "r", "LineWidth", 1.5);
 if cfg.showPlotTitles
-    title(string(titleLabel) + " iteration " + string(sliceData.reconstructionIteration) ...
+    title(ax, string(titleLabel) + " iteration " + string(sliceData.reconstructionIteration) ...
         + " slice " + string(sliceData.fullFovSliceIndex), ...
         "Interpreter", mr_compare_text_interpreter(cfg));
 end

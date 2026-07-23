@@ -1,5 +1,5 @@
-function options = mr_compare_make_naive_options(baseOptions, cfg, highRegion)
-%MR_COMPARE_MAKE_NAIVE_OPTIONS Conventional truncated high-res model.
+function options = mr_compare_make_truncated_options(baseOptions, cfg, highRegion)
+%MR_COMPARE_MAKE_TRUNCATED_OPTIONS Conventional truncated high-res model.
 
 options = baseOptions;
 options.useEFOV = false;

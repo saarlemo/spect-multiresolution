@@ -61,7 +61,7 @@ function label = timing_label(methodName)
 methodName = string(methodName);
 if methodName == "full_fov"
     label = "Full FOV";
-elseif methodName == "naive"
+elseif methodName == "truncated"
     label = "Truncated FOV";
 elseif startsWith(methodName, "multires_")
     label = "MR " + extractAfter(methodName, "multires_");

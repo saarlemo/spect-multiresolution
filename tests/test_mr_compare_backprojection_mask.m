@@ -56,7 +56,7 @@ verifyEqual(testCase, cropped{1}(end, end, end), uint8(1));
 verifyEqual(testCase, cropped{2}(2, 2, 2), uint8(1));
 end
 
-function testNaiveOptionsCropMaskBeforeProjectorConstruction(testCase)
+function testTruncatedOptionsCropMaskBeforeProjectorConstruction(testCase)
 baseOptions = synthetic_base_options();
 baseOptions.maskBP = false(128, 128);
 baseOptions.maskBP(51, 25) = true;
@@ -64,7 +64,7 @@ cfg = mr_compare_config();
 cfg.groundTruthIterations = 1;
 cfg.comparisonIterations = 1;
 
-options = mr_compare_make_naive_options(baseOptions, cfg, xcat_region());
+options = mr_compare_make_truncated_options(baseOptions, cfg, xcat_region());
 
 verifyEqual(testCase, double([options.Nx options.Ny options.Nz]), [48 48 48]);
 verifyEqual(testCase, size(options.maskBP), [48 48]);

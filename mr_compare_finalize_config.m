@@ -56,18 +56,6 @@ if cfg.slicePlotIteration > cfg.groundTruthIterations
 end
 cfg.comparisonIterations = unique([cfg.comparisonIterations cfg.slicePlotIteration]);
 
-if ~isfield(cfg, "includeFullFovConvergence")
-    cfg.includeFullFovConvergence = false;
-end
-cfg.includeFullFovConvergence = false;
-if ~isfield(cfg, "saveOwnConvergedComparison")
-    cfg.saveOwnConvergedComparison = false;
-end
-if ~isfield(cfg, "saveFullFovConvergedComparison")
-    cfg.saveFullFovConvergedComparison = false;
-end
-cfg.saveOwnConvergedComparison = false;
-cfg.saveFullFovConvergedComparison = false;
 if ~isfield(cfg, "groundTruthFile")
     cfg.groundTruthFile = "";
 end
@@ -101,6 +89,7 @@ if ~isfield(cfg, "metrics")
     cfg.metrics = [];
 end
 cfg.metrics = string(cfg.metrics);
+cfg.metrics(lower(cfg.metrics) == "ssim") = "ms_ssim";
 if ~isfield(cfg, "sliceClim")
     cfg.sliceClim = [];
 end
