@@ -29,7 +29,9 @@ end
 plotFile = string(fullfile(cfg.outputDir, cfg.experimentName + "_" + string(fileStem) + ".pdf"));
 fig = mr_compare_create_figure(cfg.sliceFigureSize);
 ax = gca;
-mr_compare_vector_image(ax, sliceData.image, full_recon_clim(sliceData.image, cfg));
+% Export the sampled reconstruction as one compact image object while
+% retaining vector text, color scale, and ROI geometry.
+imagesc(ax, sliceData.image, full_recon_clim(sliceData.image, cfg));
 axis(ax, "image");
 axis(ax, "off");
 mr_compare_apply_colormap(cfg);

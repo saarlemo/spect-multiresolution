@@ -61,7 +61,10 @@ if isempty(clim)
     clim = mr_compare_slice_clim(img, cfg);
 end
 ax = gca;
-mr_compare_vector_image(ax, img, clim);
+% The voxel grid is inherently sampled image data. Keep it as one compact
+% image object so PDF viewers do not process one path per voxel;
+% annotations and the color scale remain vector graphics.
+imagesc(ax, img, clim);
 axis(ax, "image");
 axis(ax, "off");
 mr_compare_apply_colormap(cfg);
