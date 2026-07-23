@@ -3,7 +3,7 @@ clear;clc
 f1 = plotMultiRes(0,1);
 f2 = plotMultiRes(1,0);
 f3 = plotMultiRes(1,1);
-% 
+
 f1.Position = [300 300 600 600];
 f2.Position = [300 300 600 600];
 f3.Position = [300 300 600 600];
@@ -86,5 +86,14 @@ function f = plotMultiRes(ax, tr)
         upSize = [6 3 2];
         drawCube(upPos, upSize, 0.8, [0 1 1]);
     end
-    
+
+    xlim([-2 4]);
+    ylim([-1 5]);
+    zlim([-1 5]);
+
+    camtarget([1 2 2]);
+    campos([9 10 8]);
+    camup([0 0 1]);
+    camva(40);
+    camproj('orthographic');
 end

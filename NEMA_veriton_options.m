@@ -84,7 +84,7 @@ options.flipImageZ = false;
 % multiresolution, but the physical definition comes from here.
 options.useTotLength = true;
 options.useEFOV = true;
-options.eFOVSize = [128 * options.dPitchX, 128 * options.dPitchX, 128 * options.dPitchY];
+options.eFOVSize = [256 * options.dPitchX, 256 * options.dPitchX, 256 * options.dPitchY];
 options.eFOVShift = -[options.oOffsetX, options.oOffsetY, options.oOffsetZ];
 options.useMultiResolutionVolumes = true;
 options.multiResolutionScale = 1 / 4;
@@ -94,7 +94,7 @@ options.storeMultiResolution = true;
 % Corrections.
 options.attenuation_correction = true;
 options.CT_attenuation = false;
-options.useMaskBP = false;
+options.useMaskBP = true;
 options.normalization_correction = true;
 options.useMaskFP = true;
 options.scatter_correction = true;
@@ -126,15 +126,15 @@ options.use_64bit_atomics = false;
 % Reconstruction settings copied from the working example.
 options.name = "veriton_ct_multires_comparison";
 options.verbose = 1;
-options.implementation = 2 + 3 * double(ismac);
+options.implementation = 2;
 options.use_device = 0;
 options.use_CUDA = ~ismac;
 options.use_CPU = false;
 options.projector_type = 2;
 options.Niter = 1;
 options.saveNIter = [];
-options.subsets = 32;
-options.subset_type = 8;
+options.subsets = 12;
+options.subset_type = 9;
 options.x0 = ones(options.NxOrig, options.NyOrig, options.NzOrig);
 options.useMAD = true;
 options.useImages = true;

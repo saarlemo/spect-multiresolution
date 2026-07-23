@@ -3,8 +3,8 @@
 % Both folders must contain one *_highres_iterations.mat file produced by
 % run_multiresolution_comparison.
 
-reconstructionFolderA = "";
-reconstructionFolderB = "";
+reconstructionFolderA = "MultiResResults_XCAT_256fov";
+reconstructionFolderB = "MultiResResults_XCAT_256fov_ROSEM";
 animationOutputFolder = ""; % Empty saves the GIFs in reconstructionFolderA.
 
 sliceDimension = 3;

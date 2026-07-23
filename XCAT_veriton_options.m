@@ -42,23 +42,13 @@ options = struct();
 if strlength(string(args.fpath)) > 0
     options.fpath = char(args.fpath);
 else
-    options.fpath = strcat(path0, '/niilo/Documents/tomodata/GATE/XCAT/xcat_350MBq_v2/projections_csv');
+    options.fpath = strcat(path0, '/niilo/Documents/lumi_gate_sim/xcat_210MBq_v8/');
 end
 if strlength(string(args.fpathCT)) > 0
     options.fpathCT = char(args.fpathCT);
 else
-    options.fpathCT = strcat(path0, '/niilo/Documents/tomodata/GATE/XCAT/xcat_350MBq_v2/mumap');
+    options.fpathCT = strcat(path0, '/niilo/Documents/lumi_gate_sim/xcat_210MBq_v8/');
 end
-
-f = fopen(strcat(options.fpathCT, '/mumap.raw'));
-att_data = fread(f, 'float32');
-fclose(f);
-att_data = reshape(att_data, 128, 128, 128);
-att_data = flip(att_data, 2);
-att_data = rot90(att_data);
-options.vaimennus = att_data;
-options.attenuationVoxelSize = 2.46 * [1 1 1];
-options = rmfield(options, 'fpathCT');
 
 % Scanner properties.
 options.SPECT = true;
@@ -83,7 +73,7 @@ options.axial_fov = 1* options.dPitchY*48; % [mm], z-axis of FOV (axial)
 
 %%% FOV offset [mm]
 options.oOffsetX = 10*options.dPitchX;
-options.oOffsetY = -16*options.dPitchX;
+options.oOffsetY = -12*options.dPitchX;
 options.oOffsetZ = 14*options.dPitchY;
 
 options.flipImageX = false;
@@ -94,7 +84,7 @@ options.flipImageZ = false;
 % multiresolution, but the physical definition comes from here.
 options.useTotLength = true;
 options.useEFOV = true;
-options.eFOVSize = [128 * options.dPitchX, 128 * options.dPitchX, 128 * options.dPitchY];
+options.eFOVSize = [256 * options.dPitchX, 256 * options.dPitchX, 256 * options.dPitchY];
 options.eFOVShift = -[options.oOffsetX, options.oOffsetY, options.oOffsetZ];
 options.useMultiResolutionVolumes = true;
 options.multiResolutionScale = 1 / 4;
@@ -104,10 +94,10 @@ options.storeMultiResolution = true;
 % Corrections.
 options.attenuation_correction = true;
 options.CT_attenuation = false;
-options.useMaskBP = false;
+options.useMaskBP = true;
 options.normalization_correction = false;
 options.useMaskFP = false;
-options.scatter_correction = false;
+options.scatter_correction = true;
 options.eWin = [130 151];
 options.eWinL = [111 130];
 options.eWinU = [151 168];
@@ -136,15 +126,15 @@ options.use_64bit_atomics = false;
 % Reconstruction settings copied from the working example.
 options.name = "veriton_ct_multires_comparison";
 options.verbose = 1;
-options.implementation = 2 + 3 * double(ismac);
+options.implementation = 2;
 options.use_device = 0;
 options.use_CUDA = ~ismac;
 options.use_CPU = false;
 options.projector_type = 2;
 options.Niter = 1;
 options.saveNIter = [];
-options.subsets = 32;
-options.subset_type = 8;
+options.subsets = 12;
+options.subset_type = 9;
 options.x0 = ones(options.NxOrig, options.NyOrig, options.NzOrig);
 options.useMAD = true;
 options.useImages = true;

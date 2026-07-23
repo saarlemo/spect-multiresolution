@@ -14,4 +14,9 @@ options.OSEM = true;
 if isfield(options, "OSL_COSEM")
     options.OSL_COSEM = false;
 end
+
+options.OSEM = true;
+options.ROSEM = false;
+options.lambda = 0;
+
 end

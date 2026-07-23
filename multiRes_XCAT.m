@@ -13,7 +13,7 @@ addpath(genpath(fullfile(repoRoot, "source", "m-files")));
 addpath(genpath(fullfile(repoRoot, "VeritonCT", "codex-output")));
 
 cfg = mr_compare_config();
-cfg.outputDir = fullfile(repoRoot, "MultiResResults_XCAT");
+cfg.outputDir = fullfile(repoRoot, "MultiResResults_XCAT_256fov_8i12s");
 cfg.experimentName = "XCAT";
 
 % The Veriton options are copied into XCAT_veriton_options.m.
@@ -21,25 +21,37 @@ cfg.experimentName = "XCAT";
 % or override the factory here.
 cfg.optionsFactory = @XCAT_veriton_options;
 
-cfg.metrics = ["ssim", "update_norm"];
+cfg.metrics = ["cnr", "ssim", "log_likelihood"];
 
-% True-reference MAT file for SSIM/RMSE-style metrics. The simulated
-% phantom reference is assumed to be aligned to the reconstruction grid.
-cfg.groundTruthFile = "";
-cfg.groundTruthVariable = "";
+% True-reference MAT file for SSIM/RMSE-style metrics. For the experimental
+% phantom, set cfg.saveAttenuationMap = true first to save a scanner-grid
+% aligned CT template, edit that MAT file into activity values, then use it here.
+cfg.groundTruthFile = "MultiResResults_XCAT_256fov/XCAT_attenuation_map.mat";
+cfg.groundTruthVariable = "ground_truth";
+cfg.saveAttenuationMap = false;
+cfg.stopAfterSavingAttenuationMap = false;
+
+% CNR uses a labeled mask from cfg.groundTruthFile. Label 1 is signal,
+% label 2 is background, and label 0 is ignored.
+cfg.cnrMaskVariable = "CNR_mask";
 
 % Reconstruction and comparison checkpoints.
-cfg.reconstructionIterations = 16; %256;
-cfg.comparisonIterations = [1 2 3 4 6 8 12 16];% 24 32 48 64 96 128 192 256];
+cfg.reconstructionIterations = 8;
+cfg.comparisonIterations = 1:8;
 cfg.multiResolutionVoxelFactors = [1 2 4 8];
 cfg.useSaveNIter = true;
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
 % Example: cfg.sliceClim = [0 700];
 % Slice plots use this OSEM iteration for full-FOV, naive, and multires.
-cfg.slicePlotIteration = 4;
+cfg.shareSliceColorScale = false;
+cfg.slicePlotIteration = 8;
 cfg.sliceIndex = 24;
-cfg.sliceClim = [];
+cfg.sliceClim = [0 1000];
+cfg.metricTimingFigureSize = [270 405];
+cfg.sliceFigureSize = [600 600];
+
+cfg.visualizeAsConcentration = false; 
 
 % High-resolution-region checkpoint volumes are always saved before plotting.
 cfg.saveHighResolutionIterationVolumes = true;
@@ -51,6 +63,11 @@ cfg.saveRawTimingLogs = true;
 cfg.plotIterationTiming = true;
 
 results = run_multiresolution_comparison(cfg);
+%%
+plotResults = results;
+plotResults.config.sliceClim = [0 600];
+% plotResults.metrics(plotResults.metrics.model == "naive", :) = [];
+plotFiles = mr_compare_plot_results(plotResults);
 %%
 plotFiles = mr_compare_plot_results(results.resultsFile);
 

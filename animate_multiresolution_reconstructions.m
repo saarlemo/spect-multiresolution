@@ -5,9 +5,10 @@
 % payload was added to run_multiresolution_comparison. Older outputs still
 % create the cropped high-resolution GIF.
 
-reconstructionOutputFile = ""; % Example: "MultiResResults_NEMA/NEMA_results.mat"
+% reconstructionOutputFile = "MultiResResults_XCAT_256fov/XCAT_results.mat";
+reconstructionOutputFile = "MultiResResults_NEMA_256fov/NEMA_results.mat";
 animationOutputDir = ""; % Empty uses the output directory saved in results.config.
-animationFrameRate = 3;
+animationFrameRate = 1;
 animationFigureSize = [1500 900];
 animationRectangleLineWidth = 1.0;
 
