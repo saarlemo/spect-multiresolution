@@ -7,12 +7,12 @@ cfg.outputDir = fullfile(pwd, "MultiResComparisonResults");
 
 % Number of iterations to run for each reconstructed comparison method.
 cfg.reconstructionIterations = 80;
-cfg.groundTruthIterations = cfg.reconstructionIterations; % Legacy alias.
 
-% True reference image for reference metrics such as MS-SSIM/RMSE/NRMSE.
-% The MAT variable may be a full-FOV high-resolution volume or only the
-% high-resolution ROI. Leave groundTruthVariable empty to auto-detect the
-% first numeric array in the MAT file.
+% Mandatory full-FOV activity-concentration reference in kBq/mL. Before
+% reconstruction, its forward projection is used to estimate one global
+% OMEGA correction factor. The same calibrated operator is then used for
+% every method. Leave groundTruthVariable empty to auto-detect the first
+% numeric array in the MAT file.
 cfg.groundTruthFile = "";
 cfg.groundTruthVariable = "";
 cfg.groundTruthInterpolation = "linear";
@@ -32,6 +32,8 @@ cfg.comparisonIterations = [1 2 4 8 16 32];
 cfg.multiResolutionVoxelFactors = [2 4 8];
 
 % Image metrics are computed inside the original high-resolution FOV only.
+% Reconstructions and reference metrics are reported in kBq/mL. The suite
+% never rescales individual reconstruction methods.
 % Add "log_likelihood" to compute the Poisson measurement log-likelihood
 % from implementation-2 storeFP output. After a run, image/update metrics
 % can be changed and recomputed without reconstructing:
@@ -57,15 +59,6 @@ cfg.saveSlicesForAllIterations = false;
 % CNR uses a labeled mask from cfg.groundTruthFile. Label 1 is signal,
 % label 2 is background, and label 0 is ignored.
 cfg.cnrMaskVariable = "";
-
-% Use concentration-like values for assembled/full-FOV visualizations.
-% The high-resolution comparison region has the same voxel volume in all
-% models, so this mainly matters for whole multiresolution visual checks.
-cfg.visualizeAsConcentration = true;
-
-% OMEGA's saveNIter is zero-based. The suite converts the one-based
-% cfg.comparisonIterations values when configuring each reconstruction.
-cfg.useSaveNIter = true;
 
 % Name prefix for result files.
 cfg.experimentName = "multires_vs_truncated";

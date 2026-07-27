@@ -14,7 +14,7 @@ options.Nz = uint32(baseOptions.NzOrig);
 
 if isfield(options, "maskBP") && (iscell(options.maskBP) || numel(options.maskBP) > 1)
     if nargin < 3 || isempty(highRegion)
-        fullFovOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
+        fullFovOptions = mr_compare_make_full_fov_options(baseOptions, cfg);
         highRegion = mr_compare_high_resolution_region(baseOptions, fullFovOptions);
     end
     fullSize = double([baseOptions.Nx(1), baseOptions.Ny(1), baseOptions.Nz(1)]);

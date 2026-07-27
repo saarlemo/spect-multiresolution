@@ -61,7 +61,7 @@ baseOptions = synthetic_base_options();
 baseOptions.maskBP = false(128, 128);
 baseOptions.maskBP(51, 25) = true;
 cfg = mr_compare_config();
-cfg.groundTruthIterations = 1;
+cfg.reconstructionIterations = 1;
 cfg.comparisonIterations = 1;
 
 options = mr_compare_make_truncated_options(baseOptions, cfg, xcat_region());

@@ -23,9 +23,8 @@ cfg.optionsFactory = @XCAT_veriton_options;
 
 cfg.metrics = ["cnr", "ms_ssim", "log_likelihood"];
 
-% True-reference MAT file for MS-SSIM/RMSE-style metrics. For the experimental
-% phantom, set cfg.saveAttenuationMap = true first to save a scanner-grid
-% aligned CT template, edit that MAT file into activity values, then use it here.
+% Mandatory full-FOV ground truth in kBq/mL. It calibrates the projector
+% before reconstruction and is also used for MS-SSIM/RMSE-style metrics.
 cfg.groundTruthFile = "MultiResResults_XCAT_256fov/XCAT_attenuation_map.mat";
 cfg.groundTruthVariable = "ground_truth";
 cfg.saveAttenuationMap = false;
@@ -39,7 +38,6 @@ cfg.cnrMaskVariable = "CNR_mask";
 cfg.reconstructionIterations = 8;
 cfg.comparisonIterations = 1:8;
 cfg.multiResolutionVoxelFactors = [1 2 4 8];
-cfg.useSaveNIter = true;
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
 % Example: cfg.sliceClim = [0 700];
@@ -50,8 +48,6 @@ cfg.sliceIndex = 24;
 cfg.sliceClim = [0 1000];
 cfg.metricTimingFigureSize = [270 405];
 cfg.sliceFigureSize = [600 600];
-
-cfg.visualizeAsConcentration = false; 
 
 % High-resolution-region checkpoint volumes are always saved before plotting.
 cfg.saveHighResolutionIterationVolumes = true;

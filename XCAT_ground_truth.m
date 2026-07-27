@@ -17,7 +17,14 @@ CNR_mask = ground_truth;
 CNR_mask((CNR_mask > 0) & (CNR_mask ~= 75)) = 2;
 CNR_mask(CNR_mask == 75) = 1;
 
-ground_truth = ground_truth * 15;
+% Replace the relative values with the physical kBq/mL conversion here.
+% The former arbitrary "* 15" test scaling was intentionally removed.
+relativeToKbqPerMl = NaN;
+if ~isfinite(relativeToKbqPerMl) || relativeToKbqPerMl <= 0
+    error("mr_compare:XcatGroundTruthUnits", ...
+        "Set relativeToKbqPerMl before saving ground_truth.");
+end
+ground_truth = ground_truth * relativeToKbqPerMl;
 
 save("MultiResResults_XCAT_256fov/XCAT_attenuation_map.mat", "ground_truth", "CNR_mask", '-append')
 % volume3Dviewer(CNR_mask)

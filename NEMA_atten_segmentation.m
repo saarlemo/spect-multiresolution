@@ -1,8 +1,8 @@
 clear;clc;
 %% Load data and mask
 load('MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat');
-I = attenuationMap;
-I_mask = imbinarize(attenuationMap);
+I = alignedCtMuMap;
+I_mask = imbinarize(alignedCtMuMap);
 
 %% Remove bed and empty center from mask
 se = strel('disk', 5); % Remove bed

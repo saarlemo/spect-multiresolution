@@ -26,7 +26,7 @@ baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
 [referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
-fullFovOptions = mr_compare_make_ground_truth_options(baseOptions, cfg);
+fullFovOptions = mr_compare_make_full_fov_options(baseOptions, cfg);
 fullFovOptions = enable_projection_metrics(fullFovOptions, projectionMetrics, "full_fov");
 highRegion = mr_compare_high_resolution_region(baseOptions, fullFovOptions);
 attenuationMapFile = mr_compare_save_attenuation_map(baseOptions, cfg, fullFovOptions, highRegion);
@@ -39,21 +39,24 @@ if cfg.stopAfterSavingAttenuationMap
 end
 
 trueReference = mr_compare_load_ground_truth(cfg, baseOptions, fullFovOptions);
-if trueReference.enabled
-    highRegion = trueReference.highResolutionRegion;
-elseif ~isempty(referenceMetrics)
-    error("Reference metrics %s require cfg.groundTruthFile.", ...
-        strjoin(string(referenceMetrics), ", "));
-end
+[baseOptions, projectionCalibration] = mr_compare_projection_calibration( ...
+    baseOptions, fullFovOptions, trueReference);
+fullFovOptions = mr_compare_make_full_fov_options(baseOptions, cfg);
+highRegion = trueReference.highResolutionRegion;
 [cnrContext, metricConfig] = mr_compare_prepare_cnr_context(cfg, referenceMetrics, baseOptions, fullFovOptions);
 
 results = struct();
 results.config = cfg;
+results.projectionCalibration = projectionCalibration;
 results.attenuationMapFile = attenuationMapFile;
 results.highResolutionRegion = highRegion;
 results.groundTruth = trueReference;
 results.cnr = cnrContext;
 results.fullMultiresReconSlices = struct();
+fprintf("Projection calibration: gain %.9g, net measured %.9g counts, " + ...
+    "ground-truth activity %.9g MBq\n", ...
+    projectionCalibration.gain, projectionCalibration.netMeasuredCounts, ...
+    projectionCalibration.groundTruthTotalActivityMBq);
 if trueReference.enabled && ~isempty(trueReference.fullVolume)
     results.fullReconSlice = mr_compare_full_recon_slice( ...
         trueReference.fullVolume, highRegion, cfg, "reference");
@@ -224,7 +227,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
             if isempty(mrFull)
                 mrFull = mr_compare_assemble_multiresolution_volume( ...
                     mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
-                    mrOpt.param, cfg.visualizeAsConcentration);
+                    mrOpt.param);
             end
             results.fullMultiresReconSlices.(fieldName) = mr_compare_full_recon_slice( ...
                 mrFull, highRegion, cfg, iter);
@@ -233,7 +236,7 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     for iter = methodSaveIterations(:)'
         mrFull = mr_compare_assemble_multiresolution_volume( ...
             mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter), ...
-            mrOpt.param, cfg.visualizeAsConcentration);
+            mrOpt.param);
         sliceData = mr_compare_full_recon_slice(mrFull, highRegion, cfg, iter);
         iterationVolumes.fullFovSliceImages = append_full_fov_slice_image( ...
             iterationVolumes.fullFovSliceImages, fieldName, sliceData, methodSaveIterations, iter);

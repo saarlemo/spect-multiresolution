@@ -1,5 +1,5 @@
-function options = mr_compare_make_ground_truth_options(baseOptions, cfg)
-%MR_COMPARE_MAKE_GROUND_TRUTH_OPTIONS Conventional full-FOV high-res geometry.
+function options = mr_compare_make_full_fov_options(baseOptions, cfg)
+%MR_COMPARE_MAKE_FULL_FOV_OPTIONS Conventional full-FOV high-res geometry.
 
 options = baseOptions;
 options.useEFOV = false;
@@ -19,9 +19,9 @@ options.Nx = uint32(round(double(options.FOVa_x) / dx));
 options.Ny = uint32(round(double(options.FOVa_y) / dy));
 options.Nz = uint32(round(double(options.axial_fov) / dz));
 
-options.Niter = uint32(cfg.groundTruthIterations);
+options.Niter = uint32(cfg.reconstructionIterations);
 options.save_iter = false;
-saveIterations = mr_compare_ground_truth_save_iterations(cfg);
+saveIterations = mr_compare_full_fov_save_iterations(cfg);
 options.saveNIter = uint32(saveIterations(:)' - 1);
 options.x0 = mr_compare_initial_value(options, baseOptions, "full");
 end

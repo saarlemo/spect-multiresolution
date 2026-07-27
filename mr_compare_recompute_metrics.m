@@ -7,9 +7,8 @@ function results = mr_compare_recompute_metrics(resultsFile, metrics)
 %       ["ms_ssim", "rmse", "cnr"]);
 %
 % Image-domain, update, and measurement-domain log-likelihood metrics are
-% recomputed without running a reconstruction when the checkpoint MAT file
-% contains stored forward projections. Results from older runs retain their
-% existing log-likelihood rows because those files lack the projections.
+% recomputed without running a reconstruction. Log-likelihood requires the
+% forward projections stored in the checkpoint MAT file.
 
 arguments
     resultsFile (1, 1) string
@@ -94,11 +93,8 @@ for ii = 1:numel(caseNames)
     end
 end
 
-[records, projectionMetricsRecomputed] = append_recomputed_projection_records( ...
+records = append_recomputed_projection_records( ...
     records, results, forwardProjections, caseNames, cfg, projectionMetrics);
-if ~projectionMetricsRecomputed
-    records = append_saved_projection_records(records, results, projectionMetrics);
-end
 results.metrics = mr_compare_metric_records_to_table(records);
 results.iterationVolumeFile = string(iterationVolumeFile);
 if ~isempty(activeUnknownReport)
@@ -254,9 +250,8 @@ function previousVolume = previous_checkpoint(caseData, savedIterations, iterati
 if iteration == 1
     if ~isfield(caseData, "initialVolume") || isempty(caseData.initialVolume)
         error("mr_compare:InitialVolumeUnavailable", ...
-            "Iteration-1 update metrics for '%s' require initialVolume. " + ...
-            "This field is saved by current suite versions but is absent " + ...
-            "from this older checkpoint file.", fieldName);
+            "Iteration-1 update metrics for '%s' require initialVolume.", ...
+            fieldName);
     end
     previousVolume = caseData.initialVolume;
     return
@@ -265,10 +260,9 @@ previousVolume = get_checkpoint( ...
     caseData.volumes, savedIterations, iteration - 1, fieldName);
 end
 
-function [records, recomputed] = append_recomputed_projection_records( ...
+function records = append_recomputed_projection_records( ...
         records, results, forwardProjections, caseNames, cfg, projectionMetrics)
-recomputed = isempty(projectionMetrics);
-if recomputed
+if isempty(projectionMetrics)
     return
 end
 
@@ -280,8 +274,10 @@ for ii = 1:numel(caseNames)
             || isempty(forwardProjections.(fieldName).values) ...
             || ~isfield(results, fieldName) ...
             || ~isfield(results.(fieldName), "options")
-        recomputed = false;
-        return
+        error("mr_compare:ProjectionMetricsUnavailable", ...
+            "Cannot recompute measurement-domain metrics for '%s': its " + ...
+            "stored forward projections or reconstruction options are missing.", ...
+            fieldName);
     end
 end
 
@@ -300,57 +296,6 @@ for ii = 1:numel(caseNames)
         records{end + 1, 1} = rec; %#ok<AGROW>
     end
 end
-recomputed = true;
-end
-
-function records = append_saved_projection_records(records, results, projectionMetrics)
-if isempty(projectionMetrics)
-    return
-end
-if ~isfield(results, "metrics") || ~istable(results.metrics) ...
-        || isempty(results.metrics)
-    error("mr_compare:ProjectionMetricsUnavailable", ...
-        "Measurement-domain metrics cannot be recomputed from image " + ...
-        "checkpoints, and no saved metric rows are available.");
-end
-
-savedMetrics = results.metrics;
-variableNames = string(savedMetrics.Properties.VariableNames);
-if ~ismember("referenceType", variableNames)
-    error("mr_compare:ProjectionMetricsUnavailable", ...
-        "Saved metrics do not identify measurement-domain rows.");
-end
-rows = string(savedMetrics.referenceType) == "measurements";
-if ~any(rows)
-    error("mr_compare:ProjectionMetricsUnavailable", ...
-        "Measurement-domain metrics cannot be recomputed from image " + ...
-        "checkpoints, and the results contain no saved measurement rows.");
-end
-
-for metric = projectionMetrics(:)'
-    metricName = char(metric);
-    if ~ismember(metricName, variableNames)
-        error("mr_compare:ProjectionMetricsUnavailable", ...
-            "Saved results do not contain measurement metric '%s'.", metric);
-    end
-end
-
-savedRows = savedMetrics(rows, :);
-for ii = 1:height(savedRows)
-    rec = struct( ...
-        "referenceType", "measurements", ...
-        "model", string(savedRows.model(ii)), ...
-        "iteration", double(savedRows.iteration(ii)), ...
-        "voxelFactor", double(savedRows.voxelFactor(ii)));
-    for metric = projectionMetrics(:)'
-        metricName = char(metric);
-        rec.(metricName) = double(savedRows.(metricName)(ii));
-    end
-    records{end + 1, 1} = rec; %#ok<AGROW>
-end
-warning("mr_compare:ProjectionMetricsRetained", ...
-    "Measurement-domain metrics cannot be recomputed from saved image " + ...
-    "checkpoints; retained their existing values from the results file.");
 end
 
 function metricsFile = resolve_metrics_file(results, resultsFile, cfg)

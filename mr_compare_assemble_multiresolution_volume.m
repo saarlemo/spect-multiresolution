@@ -1,24 +1,15 @@
-function pzTot = mr_compare_assemble_multiresolution_volume(pz, param, asConcentration)
+function pzTot = mr_compare_assemble_multiresolution_volume(pz, param)
 %MR_COMPARE_ASSEMBLE_MULTIRESOLUTION_VOLUME Assemble stored MR cells.
-
-if nargin < 3
-    asConcentration = true;
-end
 
 voxelSize = double([param.dx(1), param.dy(1), param.dz(1)]);
 fullMin = double([param.totalFOVxmin, param.totalFOVymin, param.totalFOVzmin]);
 fullSize = max(round(double([param.NxFull, param.NyFull, param.NzFull])), 1);
 
 pzTot = zeros(fullSize, "like", pz{1});
-refVol = double(param.dx(1) * param.dy(1) * param.dz(1));
 
 for ii = 1:numel(pz)
     targetSize = max(round(double([param.FOVa_x(ii), param.FOVa_y(ii), param.axial_fov(ii)]) ./ voxelSize), 1);
     pzApu = pz{ii};
-    if asConcentration
-        vol = double(param.dx(ii) * param.dy(ii) * param.dz(ii));
-        pzApu = pzApu .* cast(refVol / vol, "like", pzApu);
-    end
     if ~isequal(size(pzApu), targetSize)
         pzApu = imresize3(pzApu, targetSize, "Method", "nearest");
     end

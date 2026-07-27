@@ -25,8 +25,7 @@ if strlength(string(outputDir)) > 0 && ~exist(outputDir, "dir")
 end
 
 metadata = attenuation_metadata(options, fullParam, highRegion, sourceField, grid);
-attenuationMap = alignedCtMuMap; % Backward-compatible alias.
-save(outputFile, "alignedCtMuMap", "attenuationMap", "grid", "metadata", "-v7.3");
+save(outputFile, "alignedCtMuMap", "grid", "metadata", "-v7.3");
 fprintf("Saved aligned CT mu-map to %s (%s, size %s)\n", ...
     outputFile, sourceField, num2str(size(alignedCtMuMap)));
 end

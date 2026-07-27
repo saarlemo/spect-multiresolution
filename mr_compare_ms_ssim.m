@@ -19,14 +19,9 @@ if ~any(finiteMask(:))
     return
 end
 
-rangeValues = [double(reference(finiteMask)); double(estimate(finiteMask))];
-dynamicRange = max(rangeValues) - min(rangeValues);
-if ~isfinite(dynamicRange) || dynamicRange <= 0
-    value = double(isequal(reference, estimate));
-    return
-end
-
 reference(~isfinite(reference)) = 0;
 estimate(~isfinite(estimate)) = 0;
-value = multissim3(estimate, reference, "DynamicRange", dynamicRange);
+% MS-SSIM is symmetric, but keep the true reference first for clarity.
+% The caller is responsible for supplying inputs on a common value scale.
+value = double(multissim3(reference, estimate));
 end

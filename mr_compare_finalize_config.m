@@ -10,34 +10,35 @@ if isempty(cfg.comparisonIterations)
     error("cfg.comparisonIterations must contain at least one positive iteration.");
 end
 
-if isfield(cfg, "reconstructionIterations") && ~isempty(cfg.reconstructionIterations)
-    cfg.groundTruthIterations = double(cfg.reconstructionIterations);
-elseif isfield(cfg, "groundTruthIterations") && ~isempty(cfg.groundTruthIterations)
-    cfg.groundTruthIterations = double(cfg.groundTruthIterations);
-else
-    cfg.groundTruthIterations = 80;
+if ~isfield(cfg, "reconstructionIterations") || isempty(cfg.reconstructionIterations)
+    cfg.reconstructionIterations = 80;
 end
-cfg.reconstructionIterations = cfg.groundTruthIterations;
-if cfg.groundTruthIterations < 1
+cfg.reconstructionIterations = double(cfg.reconstructionIterations);
+if ~isscalar(cfg.reconstructionIterations) ...
+        || ~isfinite(cfg.reconstructionIterations) ...
+        || cfg.reconstructionIterations < 1
     error("cfg.reconstructionIterations must be positive.");
 end
-if any(cfg.comparisonIterations > cfg.groundTruthIterations)
+cfg.reconstructionIterations = round(cfg.reconstructionIterations);
+if any(cfg.comparisonIterations > cfg.reconstructionIterations)
     warning("mr_compare:ComparisonIterationsClamped", ...
         "Ignoring cfg.comparisonIterations above cfg.reconstructionIterations (%d).", ...
-        cfg.groundTruthIterations);
-    cfg.comparisonIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
+        cfg.reconstructionIterations);
+    cfg.comparisonIterations = cfg.comparisonIterations( ...
+        cfg.comparisonIterations <= cfg.reconstructionIterations);
 end
 if isempty(cfg.comparisonIterations)
-    cfg.comparisonIterations = cfg.groundTruthIterations;
+    cfg.comparisonIterations = cfg.reconstructionIterations;
 end
 
 if ~isfield(cfg, "slicePlotIteration")
     cfg.slicePlotIteration = [];
 end
 if isempty(cfg.slicePlotIteration)
-    validSliceIterations = cfg.comparisonIterations(cfg.comparisonIterations <= cfg.groundTruthIterations);
+    validSliceIterations = cfg.comparisonIterations( ...
+        cfg.comparisonIterations <= cfg.reconstructionIterations);
     if isempty(validSliceIterations)
-        cfg.slicePlotIteration = cfg.groundTruthIterations;
+        cfg.slicePlotIteration = cfg.reconstructionIterations;
     else
         cfg.slicePlotIteration = max(validSliceIterations);
     end
@@ -48,11 +49,11 @@ if ~isscalar(cfg.slicePlotIteration) || cfg.slicePlotIteration < 1
     error("cfg.slicePlotIteration must be empty or a positive scalar iteration number.");
 end
 cfg.slicePlotIteration = round(cfg.slicePlotIteration);
-if cfg.slicePlotIteration > cfg.groundTruthIterations
+if cfg.slicePlotIteration > cfg.reconstructionIterations
     warning("mr_compare:SlicePlotIterationClamped", ...
         "cfg.slicePlotIteration (%d) exceeds cfg.reconstructionIterations (%d); using cfg.reconstructionIterations for slice plots.", ...
-        cfg.slicePlotIteration, cfg.groundTruthIterations);
-    cfg.slicePlotIteration = cfg.groundTruthIterations;
+        cfg.slicePlotIteration, cfg.reconstructionIterations);
+    cfg.slicePlotIteration = cfg.reconstructionIterations;
 end
 cfg.comparisonIterations = unique([cfg.comparisonIterations cfg.slicePlotIteration]);
 

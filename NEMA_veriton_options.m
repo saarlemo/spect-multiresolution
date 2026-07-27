@@ -38,16 +38,18 @@ end
 
 options = struct();
 
-% Data paths: NEMA iQ with water, matching SPECT_main_Veriton.m.
+% Data paths: 2025-01-10 NEMA iQ acquisition with known activity.
 if strlength(string(args.fpath)) > 0
     options.fpath = char(args.fpath);
 else
-    options.fpath = char(strcat(path0, '/niilo/Documents/tomodata/Veriton/240430_Patient_20240430/Study_1/Scan_7/Bed_1'));
+    options.fpath = char(strcat(path0, ...
+        '/niilo/Documents/tomodata/Veriton/250110_IQ_phantom_withWater/Patient_20250110/Study_1/Scan_7/Bed_1'));
 end
 if strlength(string(args.fpathCT)) > 0
     options.fpathCT = char(args.fpathCT);
 else
-    options.fpathCT = char(strcat(path0, '/niilo/Documents/tomodata/Veriton/240430_Patient_20240430/Study_1/Scan_5/Bed_1/Report_1'));
+    options.fpathCT = char(strcat(path0, ...
+        '/niilo/Documents/tomodata/Veriton/250110_IQ_phantom_withWater/Patient_20250110/Study_1/Scan_4/Bed_1/Report_1'));
 end
 
 % Scanner properties.

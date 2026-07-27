@@ -2,14 +2,13 @@ function tests = test_mr_compare_recompute_metrics
 tests = functiontests(localfunctions);
 end
 
-function testRecomputesImageAndUpdateMetricsAndRetainsProjectionMetrics(testCase)
+function testProjectionMetricsRequireStoredForwardProjections(testCase)
 outputDir = string(tempname);
 mkdir(outputDir);
 testCase.addTeardown(@() rmdir(outputDir, "s"));
 
 resultsFile = fullfile(outputDir, "synthetic_results.mat");
 iterationVolumeFile = fullfile(outputDir, "synthetic_highres_iterations.mat");
-metricsFile = fullfile(outputDir, "synthetic_metrics.csv");
 
 cfg = mr_compare_config();
 cfg.outputDir = outputDir;
@@ -34,30 +33,11 @@ results.groundTruth = struct( ...
 results.cnr = struct("metricConfig", struct());
 results.iterationVolumeFile = iterationVolumeFile;
 results.resultsFile = resultsFile;
-results.metricsFile = metricsFile;
 results.metrics = synthetic_projection_metrics();
 save(resultsFile, "results", "-v7.3");
 
-actual = mr_compare_recompute_metrics(resultsFile);
-
-verifyEqual(testCase, height(actual.metrics), 18);
-fullFirst = actual.metrics.referenceType == "true_ground_truth" ...
-    & actual.metrics.model == "full_fov" ...
-    & actual.metrics.iteration == 1;
-verifyEqual(testCase, actual.metrics.rmse(fullFirst), 1, "AbsTol", 1e-12);
-
-fullFirstUpdate = actual.metrics.referenceType == "previous_iteration" ...
-    & actual.metrics.model == "full_fov" ...
-    & actual.metrics.iteration == 1;
-verifyEqual(testCase, actual.metrics.update_rmse(fullFirstUpdate), 2, "AbsTol", 1e-12);
-
-measurementRows = actual.metrics.referenceType == "measurements";
-verifyEqual(testCase, nnz(measurementRows), 6);
-verifyEqual(testCase, actual.metrics.log_likelihood(measurementRows), (-1:-1:-6)');
-verifyTrue(testCase, isfile(metricsFile));
-
-reloaded = load(resultsFile, "results");
-verifyEqual(testCase, reloaded.results.metrics, actual.metrics);
+verifyError(testCase, @() mr_compare_recompute_metrics(resultsFile), ...
+    "mr_compare:ProjectionMetricsUnavailable");
 end
 
 function testMetricArgumentReplacesSavedMetricSelection(testCase)
@@ -131,7 +111,7 @@ results = struct();
 results.config = cfg;
 results.groundTruth = struct( ...
     "enabled", true, ...
-    "highResolutionVolume", ones(2, 2, 2, "single"));
+    "highResolutionVolume", ones(32, 32, 32, "single"));
 results.cnr = struct("metricConfig", struct());
 results.iterationVolumeFile = iterationVolumeFile;
 results.resultsFile = resultsFile;
@@ -199,17 +179,17 @@ verifyEqual(testCase, actual.metrics.referenceType, repmat("measurements", 6, 1)
 verifyEqual(testCase, actual.metrics.log_likelihood, expected, "AbsTol", 1e-12);
 end
 
-function testMsSsimMatchesMatlabVolumetricMetric(testCase)
+function testMsSsimMatchesDirectReferenceFirstMatlabCall(testCase)
 rng(42);
 reference = rand(32, 32, 32, "single");
 estimate = reference;
 estimate(9:24, 9:24, 9:24) = estimate(9:24, 9:24, 9:24) * 0.8;
-dynamicRange = double(max([reference(:); estimate(:)]) - min([reference(:); estimate(:)]));
 
-expected = multissim3(estimate, reference, "DynamicRange", dynamicRange);
+expected = double(multissim3(reference, estimate));
 actual = mr_compare_ms_ssim(reference, estimate);
 
 verifyEqual(testCase, actual, expected, "AbsTol", 1e-12);
+verifyEqual(testCase, actual, double(multissim3(estimate, reference)), "AbsTol", 1e-12);
 end
 
 function data = synthetic_case(firstValue)
@@ -224,8 +204,8 @@ end
 function data = synthetic_constant_case()
 data = struct();
 data.iterations = [1 2];
-data.volumes = ones(2, 2, 2, 2, "single");
-data.initialVolume = ones(2, 2, 2, "single");
+data.volumes = ones(32, 32, 32, 2, "single");
+data.initialVolume = ones(32, 32, 32, "single");
 end
 
 function data = synthetic_projection_data()
