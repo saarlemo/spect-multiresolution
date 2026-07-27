@@ -96,12 +96,13 @@ for methodIndex = 1:numel(multiresFieldsA)
 end
 [multiresFactors, factorOrder] = sort(multiresFactors);
 multiresFields = multiresFieldsA(factorOrder);
-methodFields = ["full_fov", "truncated", multiresFields(:)'];
+methodFields = ["full_fov", multiresFields(:)', "truncated"];
 methodLabels = strings(size(methodFields));
-methodLabels(1:2) = ["Full-FOV", "Truncated FOV"];
+methodLabels(1) = "Full-FOV";
 for methodIndex = 1:numel(multiresFields)
-    methodLabels(methodIndex + 2) = sprintf("Multires %dx", multiresFactors(methodIndex));
+    methodLabels(methodIndex + 1) = sprintf("Multires %dx", multiresFactors(methodIndex));
 end
+methodLabels(end) = "Truncated FOV";
 
 sliceDimension = round(double(sliceDimension));
 if ~isscalar(sliceDimension) || sliceDimension < 1 || sliceDimension > 3

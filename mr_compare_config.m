@@ -34,13 +34,16 @@ cfg.multiResolutionVoxelFactors = [2 4 8];
 % Image metrics are computed inside the original high-resolution FOV only.
 % Reconstructions and reference metrics are reported in kBq/mL. The suite
 % never rescales individual reconstruction methods.
-% Add "log_likelihood" to compute the Poisson measurement log-likelihood
-% from implementation-2 storeFP output. After a run, image/update metrics
-% can be changed and recomputed without reconstructing:
+% "slice_ms_ssim" computes one 2-D multiscale SSIM value per slice at every
+% cfg.comparisonIterations checkpoint using cfg.sliceMetricDimension.
+% Add "log_likelihood" to compute the Poisson
+% measurement log-likelihood from implementation-2 storeFP output. After a
+% run, image/update metrics can be changed and recomputed without reconstructing:
 %   mr_compare_recompute_metrics(resultsFile, newMetrics)
 % This uses the referenced checkpoint MAT file, including stored forward
 % projections when log-likelihood was enabled during reconstruction.
-cfg.metrics = ["ms_ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
+cfg.metrics = ["ms_ssim", "slice_ms_ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
+cfg.sliceMetricDimension = 3;
 
 % Slice export settings. Empty sliceIndex means center slice.
 % Empty slicePlotIteration uses the largest requested comparison iteration.

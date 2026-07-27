@@ -19,7 +19,7 @@ cfg = plot_defaults(cfg);
 interpreter = mr_compare_text_interpreter(cfg);
 fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
 hold on
-groups = unique(timingTable.method, "stable");
+groups = mr_compare_order_method_names(timingTable.method);
 for gg = 1:numel(groups)
     rows = timingTable.method == groups(gg);
     methodTiming = sortrows(timingTable(rows, :), "iteration");

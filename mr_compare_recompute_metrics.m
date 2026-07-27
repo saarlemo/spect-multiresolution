@@ -37,7 +37,8 @@ if ~isempty(metrics)
 end
 cfg = mr_compare_finalize_config(cfg);
 results.config = cfg;
-[referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
+[referenceMetrics, updateMetrics, projectionMetrics, sliceMetrics] = ...
+    mr_compare_split_metrics(cfg.metrics);
 
 iterationVolumeFile = resolve_iteration_volume_file(results, resultsFile, cfg);
 fileVariables = whos("-file", iterationVolumeFile);
@@ -58,7 +59,8 @@ if isfield(loadedIterations, "forwardProjections") ...
     forwardProjections = loadedIterations.forwardProjections;
 end
 
-[trueReference, metricConfig] = saved_reference_context(results, referenceMetrics);
+[trueReference, metricConfig] = saved_reference_context( ...
+    results, [referenceMetrics sliceMetrics]);
 
 records = {};
 caseNames = saved_case_names(iterationVolumes);
@@ -75,12 +77,12 @@ for ii = 1:numel(caseNames)
         currentVolume = get_checkpoint( ...
             caseData.volumes, savedIterations, iteration, fieldName);
 
-        if trueReference.enabled && ~isempty(referenceMetrics)
-            rec = mr_compare_metrics( ...
+        if trueReference.enabled
+            newRecords = mr_compare_reference_metric_records( ...
                 trueReference.highResolutionVolume, currentVolume, ...
                 modelName, iteration, factor, referenceMetrics, ...
-                "true_ground_truth", metricConfig);
-            records{end + 1, 1} = rec; %#ok<AGROW>
+                sliceMetrics, metricConfig);
+            records = [records; newRecords]; %#ok<AGROW>
         end
         if ~isempty(updateMetrics)
             previousVolume = previous_checkpoint( ...

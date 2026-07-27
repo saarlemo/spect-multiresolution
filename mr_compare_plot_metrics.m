@@ -12,25 +12,39 @@ if ~ismember("referenceType", string(metricsTable.Properties.VariableNames))
 end
 
 metricNames = setdiff(metricsTable.Properties.VariableNames, ...
-    ["referenceType" "model" "iteration" "voxelFactor"], "stable");
+    ["referenceType" "model" "iteration" "voxelFactor" ...
+     "sliceDimension" "sliceIndex"], "stable");
 referenceTypes = unique(metricsTable.referenceType, "stable");
 for rr = 1:numel(referenceTypes)
     referenceRows = metricsTable.referenceType == referenceTypes(rr);
     for ii = 1:numel(metricNames)
         metricName = metricNames{ii};
-        metricValues = metricsTable.(metricName)(referenceRows);
+        metricRows = referenceRows;
+        if mr_compare_metric_plot_class(metricName) == "exclude_truncated_fov"
+            metricRows = metricRows & metricsTable.model ~= "truncated";
+        end
+        metricValues = metricsTable.(metricName)(metricRows);
         if ~any(isfinite(metricValues))
+            continue
+        end
+        if lower(string(metricName)) == "slice_ms_ssim"
+            plotFile = plot_slice_ms_ssim_distribution( ...
+                metricsTable, metricRows, referenceTypes(rr), cfg, interpreter);
+            if strlength(plotFile) > 0
+                plotFiles(end + 1, 1) = plotFile; %#ok<AGROW>
+            end
             continue
         end
         fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
         hold on
-        groups = unique(metricsTable.model(referenceRows), "stable");
+        groups = mr_compare_order_method_names(metricsTable.model(metricRows));
         seriesIndex = 0;
         for gg = 1:numel(groups)
-            modelRows = referenceRows & metricsTable.model == groups(gg);
+            modelRows = metricRows & metricsTable.model == groups(gg);
             if groups(gg) == "multiresolution"
-                factors = unique(metricsTable.voxelFactor(modelRows & ~isnan(metricsTable.voxelFactor) ...
-                    & isfinite(metricsTable.(metricName))));
+                factors = sort(unique(metricsTable.voxelFactor(modelRows ...
+                    & ~isnan(metricsTable.voxelFactor) ...
+                    & isfinite(metricsTable.(metricName)))));
                 for ff = 1:numel(factors)
                     rows = modelRows & metricsTable.voxelFactor == factors(ff) ...
                         & isfinite(metricsTable.(metricName));
@@ -77,92 +91,128 @@ for rr = 1:numel(referenceTypes)
         mr_compare_export_figure(fig, plotFile, cfg.metricTimingFigureSize);
         plotFiles(end + 1, 1) = string(plotFile); %#ok<AGROW>
         close(fig);
-        if lower(string(metricName)) == "log_likelihood"
-            progressFile = plot_log_likelihood_progress(metricsTable, referenceRows, referenceTypes(rr), cfg, interpreter);
-            if strlength(progressFile) > 0
-                plotFiles(end + 1, 1) = progressFile; %#ok<AGROW>
-            end
-        end
     end
 end
 end
 
-function plotFile = plot_log_likelihood_progress(metricsTable, referenceRows, referenceType, cfg, interpreter)
+function plotFile = plot_slice_ms_ssim_distribution( ...
+        metricsTable, metricRows, referenceType, cfg, interpreter)
+metricName = "slice_ms_ssim";
+metricRows = metricRows & isfinite(metricsTable.(metricName));
+series = collect_metric_series(metricsTable, metricRows, metricName);
 plotFile = "";
-fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
-hold on
-groups = unique(metricsTable.model(referenceRows), "stable");
-seriesIndex = 0;
-plotted = false;
-for gg = 1:numel(groups)
-    modelRows = referenceRows & metricsTable.model == groups(gg);
-    if groups(gg) == "multiresolution"
-        factors = unique(metricsTable.voxelFactor(modelRows & ~isnan(metricsTable.voxelFactor) ...
-            & isfinite(metricsTable.log_likelihood)));
-        for ff = 1:numel(factors)
-            rows = modelRows & metricsTable.voxelFactor == factors(ff) ...
-                & isfinite(metricsTable.log_likelihood);
-            [seriesIndex, didPlot] = plot_log_likelihood_progress_series( ...
-                metricsTable.iteration(rows), metricsTable.log_likelihood(rows), ...
-                sprintf("MR %dx", factors(ff)), seriesIndex);
-            plotted = plotted || didPlot;
-        end
-    else
-        rows = modelRows & isfinite(metricsTable.log_likelihood);
-        if groups(gg) == "full_fov"
-            label = "Full FOV";
-        elseif groups(gg) == "truncated"
-            label = "Truncated FOV";
-        else
-            label = char(groups(gg));
-        end
-        [seriesIndex, didPlot] = plot_log_likelihood_progress_series( ...
-            metricsTable.iteration(rows), metricsTable.log_likelihood(rows), label, seriesIndex);
-        plotted = plotted || didPlot;
-    end
-end
-
-if ~plotted
-    close(fig);
+if isempty(series)
     return
 end
-xlabel("Iteration", "Interpreter", interpreter);
-ylabel("Normalized log-likelihood progress", "Interpreter", interpreter);
-grid on
-lgd = legend("Location", "best", "Interpreter", interpreter);
+
+iterations = sort(unique(metricsTable.iteration(metricRows)));
+fig = mr_compare_create_figure(cfg.metricTimingFigureSize);
+ax = gca;
+hold(ax, "on");
+numberOfSeries = numel(series);
+if numberOfSeries == 1
+    seriesOffsets = 0;
+else
+    seriesOffsets = linspace(-0.34, 0.34, numberOfSeries);
+end
+colorOrder = ax.ColorOrder;
+
+for seriesIndex = 1:numberOfSeries
+    color = colorOrder(mod(seriesIndex - 1, size(colorOrder, 1)) + 1, :);
+    legendAdded = false;
+    for iterationIndex = 1:numel(iterations)
+        rows = series(seriesIndex).rows ...
+            & metricsTable.iteration == iterations(iterationIndex);
+        if ~any(rows)
+            continue
+        end
+        values = metricsTable.(metricName)(rows);
+        if ismember("sliceIndex", string(metricsTable.Properties.VariableNames))
+            sliceIndices = metricsTable.sliceIndex(rows);
+        else
+            sliceIndices = (1:numel(values))';
+        end
+        [~, sliceOrder] = sort(sliceIndices);
+        jitter = zeros(size(values));
+        if numel(values) > 1
+            orderedJitter = linspace(-0.018, 0.018, numel(values))';
+            jitter(sliceOrder) = orderedJitter;
+        end
+        xValues = iterationIndex + seriesOffsets(seriesIndex) + jitter;
+        if ~legendAdded
+            scatter(ax, xValues, values, 24, ...
+                "Marker", metric_marker(seriesIndex), ...
+                "MarkerEdgeColor", color, ...
+                "LineWidth", 0.8, ...
+                "DisplayName", series(seriesIndex).label);
+            legendAdded = true;
+        else
+            scatter(ax, xValues, values, 24, ...
+                "Marker", metric_marker(seriesIndex), ...
+                "MarkerEdgeColor", color, ...
+                "LineWidth", 0.8, ...
+                "HandleVisibility", "off");
+        end
+    end
+end
+
+xlim(ax, [0.5 numel(iterations) + 0.5]);
+xticks(ax, 1:numel(iterations));
+xticklabels(ax, string(iterations));
+ylim(ax, [0 1]);
+xlabel(ax, "Iteration", "Interpreter", interpreter);
+ylabel(ax, "Slice-wise MS-SSIM", "Interpreter", interpreter);
+grid(ax, "on");
+lgd = legend(ax, "Location", "best", "Interpreter", interpreter);
 set(lgd, "Color", "w", "TextColor", "k", "EdgeColor", [0.8 0.8 0.8]);
-mr_compare_apply_axes_text_options(cfg, gca);
+mr_compare_apply_axes_text_options(cfg, ax);
 if cfg.showPlotTitles
-    title(reference_label(referenceType) + ": normalized log-likelihood progress", ...
+    title(ax, reference_label(referenceType) + ": slice-wise MS-SSIM by iteration", ...
         "Interpreter", interpreter);
 end
-fileName = cfg.experimentName + "_" + referenceType + "_log_likelihood_normalized_progress.pdf";
+fileName = cfg.experimentName + "_" + referenceType + "_slice_ms_ssim.pdf";
 plotFile = string(fullfile(cfg.outputDir, fileName));
 mr_compare_export_figure(fig, plotFile, cfg.metricTimingFigureSize);
 close(fig);
 end
 
-function [seriesIndex, plotted] = plot_log_likelihood_progress_series(iterations, values, label, seriesIndex)
-plotted = false;
-valid = isfinite(iterations) & isfinite(values);
-iterations = double(iterations(valid));
-values = double(values(valid));
-if numel(values) < 2
-    return
+function series = collect_metric_series(metricsTable, metricRows, metricName)
+series = struct("rows", {}, "label", {});
+groups = mr_compare_order_method_names(metricsTable.model(metricRows));
+for groupIndex = 1:numel(groups)
+    modelRows = metricRows & metricsTable.model == groups(groupIndex);
+    if groups(groupIndex) == "multiresolution"
+        factors = sort(unique(metricsTable.voxelFactor(modelRows ...
+            & isfinite(metricsTable.voxelFactor) ...
+            & isfinite(metricsTable.(metricName)))));
+        for factorIndex = 1:numel(factors)
+            rows = modelRows ...
+                & metricsTable.voxelFactor == factors(factorIndex) ...
+                & isfinite(metricsTable.(metricName));
+            if any(rows)
+                series(end + 1).rows = rows; %#ok<AGROW>
+                series(end).label = sprintf("MR %dx", factors(factorIndex));
+            end
+        end
+    else
+        rows = modelRows & isfinite(metricsTable.(metricName));
+        if any(rows)
+            series(end + 1).rows = rows; %#ok<AGROW>
+            series(end).label = method_label(groups(groupIndex));
+        end
+    end
 end
-[iterations, order] = sort(iterations);
-values = values(order);
-denominator = values(end) - values(1);
-if abs(denominator) <= eps(max(1, max(abs(values))))
-    progress = zeros(size(values));
+end
+
+function label = method_label(methodName)
+methodName = string(methodName);
+if methodName == "full_fov"
+    label = "Full FOV";
+elseif methodName == "truncated"
+    label = "Truncated FOV";
 else
-    progress = (values - values(1)) ./ denominator;
+    label = char(methodName);
 end
-seriesIndex = seriesIndex + 1;
-plot(iterations, progress, "-", ...
-    "Marker", metric_marker(seriesIndex), ...
-    "DisplayName", label);
-plotted = true;
 end
 
 function marker = metric_marker(seriesIndex)
@@ -207,6 +257,8 @@ elseif metricName == "cnr"
     label = "CNR";
 elseif metricName == "ms_ssim"
     label = "MS-SSIM";
+elseif metricName == "slice_ms_ssim"
+    label = "Slice-wise MS-SSIM";
 elseif metricName == "log_likelihood"
     label = "Poisson log-likelihood";
 else

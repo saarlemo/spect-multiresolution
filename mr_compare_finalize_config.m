@@ -91,6 +91,14 @@ if ~isfield(cfg, "metrics")
 end
 cfg.metrics = string(cfg.metrics);
 cfg.metrics(lower(cfg.metrics) == "ssim") = "ms_ssim";
+if ~isfield(cfg, "sliceMetricDimension")
+    cfg.sliceMetricDimension = 3;
+end
+cfg.sliceMetricDimension = double(cfg.sliceMetricDimension);
+if ~isscalar(cfg.sliceMetricDimension) ...
+        || ~ismember(cfg.sliceMetricDimension, 1:3)
+    error("cfg.sliceMetricDimension must be 1, 2, or 3.");
+end
 if ~isfield(cfg, "sliceClim")
     cfg.sliceClim = [];
 end

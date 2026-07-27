@@ -25,9 +25,9 @@ end
 baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
 cfg = mr_compare_finalize_config(cfg);
-[referenceMetrics, updateMetrics, projectionMetrics] = mr_compare_split_metrics(cfg.metrics);
+[referenceMetrics, updateMetrics, projectionMetrics, sliceMetrics] = ...
+    mr_compare_split_metrics(cfg.metrics);
 fullFovOptions = mr_compare_make_full_fov_options(baseOptions, cfg);
-fullFovOptions = enable_projection_metrics(fullFovOptions, projectionMetrics, "full_fov");
 highRegion = mr_compare_high_resolution_region(baseOptions, fullFovOptions);
 attenuationMapFile = mr_compare_save_attenuation_map(baseOptions, cfg, fullFovOptions, highRegion);
 if cfg.stopAfterSavingAttenuationMap
@@ -42,6 +42,7 @@ trueReference = mr_compare_load_ground_truth(cfg, baseOptions, fullFovOptions);
 [baseOptions, projectionCalibration] = mr_compare_projection_calibration( ...
     baseOptions, fullFovOptions, trueReference);
 fullFovOptions = mr_compare_make_full_fov_options(baseOptions, cfg);
+fullFovOptions = enable_projection_metrics(fullFovOptions, projectionMetrics, "full_fov");
 highRegion = trueReference.highResolutionRegion;
 [cnrContext, metricConfig] = mr_compare_prepare_cnr_context(cfg, referenceMetrics, baseOptions, fullFovOptions);
 
@@ -113,10 +114,11 @@ for iter = cfg.comparisonIterations(:)'
     fullVol = mr_compare_get_saved_iteration_volume(fullFovPz, methodSaveIterations, iter);
     fullHigh = mr_compare_get_saved_iteration_volume( ...
         iterationVolumes.full_fov.volumes, methodSaveIterations, iter);
-    if trueReference.enabled && ~isempty(referenceMetrics)
-        rec = mr_compare_metrics(trueReference.highResolutionVolume, fullHigh, "full_fov", iter, NaN, ...
-            referenceMetrics, "true_ground_truth", metricConfig);
-        records = append_metric_record(records, rec);
+    if trueReference.enabled
+        newRecords = mr_compare_reference_metric_records( ...
+            trueReference.highResolutionVolume, fullHigh, ...
+            "full_fov", iter, NaN, referenceMetrics, sliceMetrics, metricConfig);
+        records = [records; newRecords]; %#ok<AGROW>
     end
     records = append_previous_iteration_record(records, fullHigh, iterationVolumes.full_fov.volumes, ...
         fullFovInitial, methodSaveIterations, "full_fov", iter, NaN, updateMetrics);
@@ -165,10 +167,11 @@ iterationVolumes.truncated.initialVolume = truncatedInitial;
 
 for iter = cfg.comparisonIterations(:)'
     vol = mr_compare_get_saved_iteration_volume(iterationVolumes.truncated.volumes, methodSaveIterations, iter);
-    if trueReference.enabled && ~isempty(referenceMetrics)
-        rec = mr_compare_metrics(trueReference.highResolutionVolume, vol, "truncated", iter, NaN, ...
-            referenceMetrics, "true_ground_truth", metricConfig);
-        records = append_metric_record(records, rec);
+    if trueReference.enabled
+        newRecords = mr_compare_reference_metric_records( ...
+            trueReference.highResolutionVolume, vol, ...
+            "truncated", iter, NaN, referenceMetrics, sliceMetrics, metricConfig);
+        records = [records; newRecords]; %#ok<AGROW>
     end
     records = append_previous_iteration_record(records, vol, iterationVolumes.truncated.volumes, truncatedInitial, ...
         methodSaveIterations, "truncated", iter, NaN, updateMetrics);
@@ -213,10 +216,11 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     for iter = cfg.comparisonIterations(:)'
         mrFull = [];
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
-        if trueReference.enabled && ~isempty(referenceMetrics)
-            rec = mr_compare_metrics(trueReference.highResolutionVolume, mrHigh, "multiresolution", iter, factor, ...
-                referenceMetrics, "true_ground_truth", metricConfig);
-            records = append_metric_record(records, rec);
+        if trueReference.enabled
+            newRecords = mr_compare_reference_metric_records( ...
+                trueReference.highResolutionVolume, mrHigh, ...
+                "multiresolution", iter, factor, referenceMetrics, sliceMetrics, metricConfig);
+            records = [records; newRecords]; %#ok<AGROW>
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);

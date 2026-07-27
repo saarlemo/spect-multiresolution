@@ -83,8 +83,8 @@ if ~exist(animationOutputDir, "dir")
     mkdir(animationOutputDir);
 end
 
-methodFields = ["full_fov", "multires_1x", "multires_2x", "truncated", "multires_4x", "multires_8x"];
-methodLabels = ["Full-FOV", "Multires 1x", "Multires 2x", "Truncated FOV", "Multires 4x", "Multires 8x"];
+methodFields = ["full_fov", "multires_1x", "multires_2x", "multires_4x", "multires_8x", "truncated"];
+methodLabels = ["Full-FOV", "Multires 1x", "Multires 2x", "Multires 4x", "Multires 8x", "Truncated FOV"];
 for methodIndex = 1:numel(methodFields)
     if ~isfield(iterationVolumes, methodFields(methodIndex)) ...
             || ~isfield(iterationVolumes.(methodFields(methodIndex)), "volumes") ...

@@ -9,7 +9,7 @@ if isempty(sliceIndex)
     sliceIndex = round(reference_size(gtHigh, caseVolumes, sliceDim) / 2);
 end
 
-caseNames = fieldnames(caseVolumes);
+caseNames = cellstr(mr_compare_order_method_names(fieldnames(caseVolumes)));
 sharedClim = [];
 if cfg.shareSliceColorScale
     sharedClim = shared_slice_clim(gtHigh, caseVolumes, cfg);

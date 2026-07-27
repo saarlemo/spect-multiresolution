@@ -21,7 +21,7 @@ cfg.experimentName = "XCAT";
 % or override the factory here.
 cfg.optionsFactory = @XCAT_veriton_options;
 
-cfg.metrics = ["cnr", "ms_ssim", "log_likelihood"];
+cfg.metrics = ["cnr", "ms_ssim", "slice_ms_ssim", "log_likelihood"];
 
 % Mandatory full-FOV ground truth in kBq/mL. It calibrates the projector
 % before reconstruction and is also used for MS-SSIM/RMSE-style metrics.
@@ -62,7 +62,6 @@ results = run_multiresolution_comparison(cfg);
 %%
 plotResults = results;
 plotResults.config.sliceClim = [0 600];
-% plotResults.metrics(plotResults.metrics.model == "truncated", :) = [];
 plotFiles = mr_compare_plot_results(plotResults);
 %%
 plotFiles = mr_compare_plot_results(results.resultsFile);

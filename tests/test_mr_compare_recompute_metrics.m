@@ -192,6 +192,70 @@ verifyEqual(testCase, actual, expected, "AbsTol", 1e-12);
 verifyEqual(testCase, actual, double(multissim3(estimate, reference)), "AbsTol", 1e-12);
 end
 
+function testSliceMsSsimProducesOneValuePerThirdDimensionSlice(testCase)
+rng(7);
+reference = rand(32, 32, 24, "single");
+estimate = reference;
+estimate(:, :, 7) = estimate(:, :, 7) * 0.6;
+
+records = mr_compare_slice_ms_ssim( ...
+    reference, estimate, "full_fov", 4, NaN, 3);
+metrics = mr_compare_metric_records_to_table(records);
+
+verifyEqual(testCase, height(metrics), 24);
+verifyEqual(testCase, metrics.sliceDimension, repmat(3, 24, 1));
+verifyEqual(testCase, metrics.sliceIndex, (1:24)');
+verifyEqual(testCase, metrics.iteration, repmat(4, 24, 1));
+verifyLessThan(testCase, metrics.slice_ms_ssim(7), 1);
+unchangedSlices = setdiff(1:24, 7);
+verifyEqual(testCase, metrics.slice_ms_ssim(unchangedSlices), ...
+    ones(23, 1), "AbsTol", 1e-12);
+end
+
+function testSliceMsSsimIsRecomputedFromSavedVolumes(testCase)
+outputDir = string(tempname);
+mkdir(outputDir);
+testCase.addTeardown(@() rmdir(outputDir, "s"));
+
+resultsFile = fullfile(outputDir, "synthetic_results.mat");
+iterationVolumeFile = fullfile(outputDir, "synthetic_highres_iterations.mat");
+
+cfg = mr_compare_config();
+cfg.outputDir = outputDir;
+cfg.experimentName = "synthetic";
+cfg.reconstructionIterations = 2;
+cfg.comparisonIterations = [1 2];
+cfg.slicePlotIteration = 2;
+cfg.multiResolutionVoxelFactors = 2;
+cfg.metrics = "slice_ms_ssim";
+cfg.sliceMetricDimension = 3;
+
+iterationVolumes = struct();
+iterationVolumes.full_fov = synthetic_slice_case();
+iterationVolumes.truncated = synthetic_slice_case();
+iterationVolumes.multires_2x = synthetic_slice_case();
+save(iterationVolumeFile, "iterationVolumes", "-v7.3");
+
+results = struct();
+results.config = cfg;
+results.groundTruth = struct( ...
+    "enabled", true, ...
+    "highResolutionVolume", ones(32, 32, 3, "single"));
+results.cnr = struct("metricConfig", struct());
+results.iterationVolumeFile = iterationVolumeFile;
+results.resultsFile = resultsFile;
+results.metricsFile = "";
+results.metrics = table();
+save(resultsFile, "results", "-v7.3");
+
+actual = mr_compare_recompute_metrics(resultsFile);
+
+verifyEqual(testCase, height(actual.metrics), 18);
+verifyEqual(testCase, unique(actual.metrics.sliceDimension), 3);
+verifyEqual(testCase, unique(actual.metrics.sliceIndex), (1:3)');
+verifyEqual(testCase, actual.metrics.slice_ms_ssim, ones(18, 1));
+end
+
 function data = synthetic_case(firstValue)
 data = struct();
 data.iterations = [1 2];
@@ -199,6 +263,13 @@ data.volumes = zeros(2, 2, 2, 2, "single");
 data.volumes(:, :, :, 1) = firstValue;
 data.volumes(:, :, :, 2) = firstValue + 1;
 data.initialVolume = zeros(2, 2, 2, "single");
+end
+
+function data = synthetic_slice_case()
+data = struct();
+data.iterations = [1 2];
+data.volumes = ones(32, 32, 3, 2, "single");
+data.initialVolume = ones(32, 32, 3, "single");
 end
 
 function data = synthetic_constant_case()
