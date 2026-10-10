@@ -48,10 +48,10 @@ cfg.metrics = ["ms_ssim", "slice_ms_ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
 cfg.sliceMetricDimension = 3;
 
 % Slice export settings. Empty sliceIndex means center slice.
-% Empty slicePlotIteration uses the largest requested comparison iteration.
+% Slice plots default to iteration 4.
 cfg.sliceDimension = 3;
 cfg.sliceIndex = [];
-cfg.slicePlotIteration = [];
+cfg.slicePlotIteration = 4;
 cfg.sliceClim = []; % [] = automatic percentile scaling, or [low high].
 cfg.shareSliceColorScale = true;
 cfg.sliceFigureSize = [1000 1000]; % Pixel size for saved slice PDFs.

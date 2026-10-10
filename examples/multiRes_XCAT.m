@@ -43,7 +43,7 @@ cfg.multiResolutionVoxelFactors = [1 2 4 8];
 % Example: cfg.sliceClim = [0 700];
 % Slice plots use this OSEM iteration for full-FOV, truncated, and multires.
 cfg.shareSliceColorScale = false;
-cfg.slicePlotIteration = 8;
+cfg.slicePlotIteration = 4;
 cfg.sliceIndex = 24;
 cfg.sliceClim = [0 1000];
 cfg.metricTimingFigureSize = [270 405];
