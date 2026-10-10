@@ -3,7 +3,9 @@ function cfg = mr_compare_config()
 
 cfg.optionsFactory = @mr_compare_veriton_options;
 
-cfg.outputDir = fullfile(pwd, "MultiResComparisonResults");
+suiteDir = fileparts(mfilename("fullpath"));
+repoRoot = fileparts(suiteDir);
+cfg.outputDir = fullfile(repoRoot, "MultiResComparisonResults");
 
 % Number of iterations to run for each reconstructed comparison method.
 cfg.reconstructionIterations = 80;
@@ -71,10 +73,9 @@ cfg.experimentName = "multires_vs_truncated";
 cfg.usePreparedOptionsCache = false;
 cfg.preparedOptionsCacheFile = "";
 
-% High-resolution-region checkpoint volumes are always saved in a separate
-% MAT-file before plotting. To save every iteration, set
-% cfg.comparisonIterations to the desired full range, e.g. 1:32.
-cfg.saveHighResolutionIterationVolumes = true;
+% High-resolution-region checkpoint volumes are saved for metric recomputation
+% and animations. To save every iteration, set cfg.comparisonIterations to
+% the desired full range, e.g. 1:32.
 cfg.highResolutionIterationVolumeFile = "";
 
 % Implementation 2 reports per-iteration elapsed times when verbose >= 2.

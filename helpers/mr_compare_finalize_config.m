@@ -143,9 +143,6 @@ if ~isfield(cfg, "cnrMaskVariable")
     cfg.cnrMaskVariable = "";
 end
 cfg.cnrMaskVariable = string(cfg.cnrMaskVariable);
-if ~isfield(cfg, "saveHighResolutionIterationVolumes")
-    cfg.saveHighResolutionIterationVolumes = true;
-end
 if ~isfield(cfg, "highResolutionIterationVolumeFile")
     cfg.highResolutionIterationVolumeFile = "";
 end

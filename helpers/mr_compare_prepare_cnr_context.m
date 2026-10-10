@@ -1,5 +1,5 @@
 function [context, metricConfig] = mr_compare_prepare_cnr_context(cfg, metrics, highParam, fullParam)
-%MR_COMPARE_PREPARE_CNR_CONTEXT Load high-resolution ROI masks for CNR.
+%MR_COMPARE_PREPARE_CNR_CONTEXT Load high-resolution ROI masks for signal metrics.
 
 metrics = string(metrics(:)');
 metricConfig = cfg;
@@ -14,22 +14,28 @@ context = struct( ...
     "backgroundMask", [], ...
     "metricConfig", struct());
 
-if isempty(metrics) || ~any(lower(metrics) == "cnr")
+needsCnr = any(lower(metrics) == "cnr");
+needsSignalCv = any(lower(metrics) == "signal_cv");
+if isempty(metrics) || ~(needsCnr || needsSignalCv)
     return
 end
 
 if ~isfield(cfg, "groundTruthFile") || strlength(string(cfg.groundTruthFile)) == 0
-    error("CNR requires cfg.groundTruthFile because the CNR mask is loaded from the same MAT file.");
+    error("CNR and signal CV require cfg.groundTruthFile because the ROI mask is loaded from the same MAT file.");
 end
 if ~isfield(cfg, "cnrMaskVariable") || strlength(string(cfg.cnrMaskVariable)) == 0
-    error("CNR requires cfg.cnrMaskVariable. Use a labeled mask with 1=signal, 2=background, 0=ignored.");
+    error("CNR and signal CV require cfg.cnrMaskVariable. Use a labeled mask with 1=signal, 2=background, 0=ignored.");
 end
 
 [fullMask, highMask, highRegion] = load_cnr_mask(cfg, highParam, fullParam);
 signalMask = highMask == 1;
 backgroundMask = highMask == 2;
-if ~any(signalMask(:)) || ~any(backgroundMask(:))
-    error("CNR mask '%s' must contain both label 1 signal voxels and label 2 background voxels after cropping.", ...
+if ~any(signalMask(:))
+    error("ROI mask '%s' must contain label 1 signal voxels after cropping.", ...
+        string(cfg.cnrMaskVariable));
+end
+if needsCnr && ~any(backgroundMask(:))
+    error("CNR mask '%s' must contain label 2 background voxels after cropping.", ...
         string(cfg.cnrMaskVariable));
 end
 
@@ -73,10 +79,10 @@ highRegion = mr_compare_high_resolution_region(highParam, fullParam);
 
 if ~isempty(sourceGrid)
     fullMask = resample_to_full_grid(mask, sourceGrid, fullParam);
-    highMask = mr_compare_crop_high_resolution_region(fullMask, highParam, fullParam);
+    highMask = mr_compare_crop_high_resolution_region(fullMask, highParam, fullParam, "nearest");
 elseif isequal(size(mask), fullSize) || numel(mask) == prod(fullSize)
     fullMask = reshape(mask, fullSize);
-    highMask = mr_compare_crop_high_resolution_region(fullMask, highParam, fullParam);
+    highMask = mr_compare_crop_high_resolution_region(fullMask, highParam, fullParam, "nearest");
 elseif isequal(size(mask), highSize) || numel(mask) == prod(highSize)
     fullMask = [];
     highMask = reshape(mask, highSize);

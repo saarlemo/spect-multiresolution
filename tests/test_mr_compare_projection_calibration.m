@@ -1,4 +1,7 @@
 function tests = test_mr_compare_projection_calibration
+suiteDir = fileparts(fileparts(mfilename("fullpath")));
+addpath(suiteDir);
+setup_multiresolution_comparison();
 tests = functiontests(localfunctions);
 end
 
@@ -41,4 +44,19 @@ function testMismatchedInputsAreRejected(testCase)
 verifyError(testCase, @() mr_compare_projection_calibration_gain( ...
     [1; 2], 0, [1; 1], true(2, 1)), ...
     "mr_compare:ProjectionCalibrationSizeMismatch");
+end
+
+function testDetectorHeadMaskRepeatsAcrossProjectionFrames(testCase)
+mask = reshape(logical([1 0 1 1 0 1 0 0 1 0 1 1]), [2 3 2]);
+param = struct( ...
+    "useMaskFP", true, ...
+    "maskFP", mask, ...
+    "nRowsD", 2, ...
+    "nColsD", 3, ...
+    "SPECT", true, ...
+    "nHeads", 2);
+
+actual = mr_compare_projection_mask(param, numel(mask) * 4);
+
+verifyEqual(testCase, actual, repmat(mask(:), 4, 1));
 end

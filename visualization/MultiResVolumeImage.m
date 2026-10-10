@@ -1,5 +1,6 @@
 clear;clc
 
+visualizationDir = fileparts(mfilename("fullpath"));
 f1 = plotMultiRes(0,1);
 f2 = plotMultiRes(1,0);
 f3 = plotMultiRes(1,1);
@@ -8,9 +9,9 @@ f1.Position = [300 300 600 600];
 f2.Position = [300 300 600 600];
 f3.Position = [300 300 600 600];
 
-exportgraphics(f1, "MultiResTr.pdf")
-exportgraphics(f2, "MultiResAx.pdf")
-exportgraphics(f3, "MultiResTrAx.pdf")
+exportgraphics(f1, fullfile(visualizationDir, "MultiResTr.pdf"))
+exportgraphics(f2, fullfile(visualizationDir, "MultiResAx.pdf"))
+exportgraphics(f3, fullfile(visualizationDir, "MultiResTrAx.pdf"))
 
 
 %% Aux functions

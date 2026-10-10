@@ -3,8 +3,14 @@
 % Both folders must contain one *_highres_iterations.mat file produced by
 % run_multiresolution_comparison.
 
-reconstructionFolderA = "MultiResResults_XCAT_256fov";
-reconstructionFolderB = "MultiResResults_XCAT_256fov_ROSEM";
+visualizationDir = fileparts(mfilename("fullpath"));
+suiteDir = fileparts(visualizationDir);
+repoRoot = fileparts(suiteDir);
+addpath(suiteDir);
+setup_multiresolution_comparison();
+
+reconstructionFolderA = fullfile(repoRoot, "MultiResResults_XCAT_256fov_8i12s");
+reconstructionFolderB = fullfile(repoRoot, "MultiResResults_XCAT_256fov_ROSEM");
 animationOutputFolder = ""; % Empty saves the GIFs in reconstructionFolderA.
 
 sliceDimension = 3;

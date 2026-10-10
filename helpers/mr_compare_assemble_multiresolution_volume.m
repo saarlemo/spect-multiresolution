@@ -1,8 +1,25 @@
 function pzTot = mr_compare_assemble_multiresolution_volume(pz, param)
 %MR_COMPARE_ASSEMBLE_MULTIRESOLUTION_VOLUME Assemble stored MR cells.
 
-voxelSize = double([param.dx(1), param.dy(1), param.dz(1)]);
-fullMin = double([param.totalFOVxmin, param.totalFOVymin, param.totalFOVzmin]);
+% Projector spacings are stored as single precision.  Reusing dx(1)/dy(1)/dz(1)
+% here can move an exact half-voxel FOV ratio just below .5 (e.g.
+% 302.58 / 4.920000076 -> 61.499999), causing round() to drop a slab plane.
+% Derive the fine-grid spacing from the original FOV and integer dimensions,
+% which retain the exact physical spacing used to define the full grid.
+if all(isfield(param, ["FOVxOrig" "FOVyOrig" "axialFOVOrig" ...
+        "NxOrig" "NyOrig" "NzOrig"]))
+    voxelSize = double([param.FOVxOrig, param.FOVyOrig, param.axialFOVOrig]) ./ ...
+        double([param.NxOrig, param.NyOrig, param.NzOrig]);
+else
+    voxelSize = double([param.dx(1), param.dy(1), param.dz(1)]);
+end
+if all(isfield(param, ["totalFOVxmin" "totalFOVymin" "totalFOVzmin"]))
+    fullMin = double([param.totalFOVxmin, param.totalFOVymin, param.totalFOVzmin]);
+else
+    % MATLAB parameter structs expose each slab's lower physical bound but
+    % do not include the aggregate full-FOV minimum fields.
+    fullMin = [min(double(param.bx(:))), min(double(param.by(:))), min(double(param.bz(:)))];
+end
 fullSize = max(round(double([param.NxFull, param.NyFull, param.NzFull])), 1);
 
 pzTot = zeros(fullSize, "like", pz{1});

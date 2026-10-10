@@ -1,5 +1,12 @@
 clear;clc;
-load('MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat');
+dataPrepDir = fileparts(mfilename("fullpath"));
+suiteDir = fileparts(dataPrepDir);
+repoRoot = fileparts(suiteDir);
+addpath(suiteDir);
+setup_multiresolution_comparison();
+attenuationMapFile = fullfile(repoRoot, ...
+    "MultiResResults_NEMA_256fov_8i12s_normalized", "NEMA_attenuation_map.mat");
+load(attenuationMapFile);
 
 
 idxVals = [
@@ -28,7 +35,7 @@ lut = zeros(double(max(L3D(:)))+1, 1, "like", targetVals);
 lut(double(idxVals)+1) = targetVals;
 
 ground_truth = lut(double(L3D)+1);
-save("MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat", "ground_truth", "-append")
+save(attenuationMapFile, "ground_truth", "-append")
 
 
 volume3Dviewer(ground_truth, 'fit')

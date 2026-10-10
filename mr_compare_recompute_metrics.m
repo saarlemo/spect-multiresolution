@@ -4,7 +4,7 @@ function results = mr_compare_recompute_metrics(resultsFile, metrics)
 % Usage:
 %   results = mr_compare_recompute_metrics("experiment_results.mat");
 %   results = mr_compare_recompute_metrics("experiment_results.mat", ...
-%       ["ms_ssim", "rmse", "cnr"]);
+%       ["ms_ssim", "rmse", "cnr", "signal_cv"]);
 %
 % Image-domain, update, and measurement-domain log-likelihood metrics are
 % recomputed without running a reconstruction. Log-likelihood requires the
@@ -14,6 +14,8 @@ arguments
     resultsFile (1, 1) string
     metrics = string.empty(1, 0)
 end
+
+setup_multiresolution_comparison();
 
 if ~isfile(resultsFile)
     error("mr_compare:ResultsFileNotFound", ...
@@ -170,12 +172,13 @@ if ~isempty(referenceMetrics)
 end
 
 metricConfig = results.config;
-if any(lower(string(referenceMetrics)) == "cnr")
+needsRoiMasks = any(ismember(lower(string(referenceMetrics)), ["cnr" "signal_cv"]));
+if needsRoiMasks
     if ~isfield(results, "cnr") || ~isstruct(results.cnr) ...
             || ~isfield(results.cnr, "metricConfig") ...
             || isempty(fieldnames(results.cnr.metricConfig))
         error("mr_compare:SavedCnrMasksRequired", ...
-            "CNR recomputation requires the CNR masks saved in results.cnr.metricConfig.");
+            "CNR and signal CV recomputation require the ROI masks saved in results.cnr.metricConfig.");
     end
     maskFields = fieldnames(results.cnr.metricConfig);
     for ii = 1:numel(maskFields)

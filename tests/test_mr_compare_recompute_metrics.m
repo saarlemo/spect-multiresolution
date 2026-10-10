@@ -1,4 +1,7 @@
 function tests = test_mr_compare_recompute_metrics
+suiteDir = fileparts(fileparts(mfilename("fullpath")));
+addpath(suiteDir);
+setup_multiresolution_comparison();
 tests = functiontests(localfunctions);
 end
 

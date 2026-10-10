@@ -255,6 +255,8 @@ elseif metricName == "relative_update_rmse"
     label = "Relative update RMSE";
 elseif metricName == "cnr"
     label = "CNR";
+elseif metricName == "signal_cv"
+    label = "Signal coefficient of variation (ratio)";
 elseif metricName == "ms_ssim"
     label = "MS-SSIM";
 elseif metricName == "slice_ms_ssim"

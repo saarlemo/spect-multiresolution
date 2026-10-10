@@ -1,44 +1,42 @@
 %% Main script for Veriton multiresolution vs truncated-FOV comparison
-% This script is ready to run from the repository root or from this folder.
+% This script resolves paths from its own location and can run from any cwd.
 % It creates full-FOV high-resolution OSEM, truncated-FOV OSEM,
 % and multiresolution OSEM reconstructions with 2x, 4x, and 8x voxels.
 
 clear
 clc
 
-suiteDir = fileparts(mfilename("fullpath"));
+exampleDir = fileparts(mfilename("fullpath"));
+suiteDir = fileparts(exampleDir);
 repoRoot = fileparts(suiteDir);
 addpath(suiteDir);
-addpath(genpath(fullfile(repoRoot, "source", "m-files")));
-addpath(genpath(fullfile(repoRoot, "VeritonCT", "codex-output")));
+setup_multiresolution_comparison();
 
 cfg = mr_compare_config();
-cfg.outputDir = fullfile(repoRoot, "MultiResResults_NEMA_256fov_8i12s");
-cfg.experimentName = "NEMA";
+cfg.outputDir = fullfile(repoRoot, "MultiResResults_XCAT_256fov_8i12s");
+cfg.experimentName = "XCAT";
 
-% The Veriton options are copied into NEMA_veriton_options.m.
+% The Veriton options are copied into XCAT_veriton_options.m.
 % To use another Veriton acquisition, edit the fpath/fpathCT defaults there
 % or override the factory here.
-cfg.optionsFactory = @NEMA_veriton_options;
+cfg.optionsFactory = @XCAT_veriton_options;
 
-cfg.metrics = ["cnr", "ms_ssim", "slice_ms_ssim", "log_likelihood"];
+cfg.metrics = ["cnr", "signal_cv", "ms_ssim", "slice_ms_ssim", "log_likelihood"];
 
 % Mandatory full-FOV ground truth in kBq/mL. It calibrates the projector
 % before reconstruction and is also used for MS-SSIM/RMSE-style metrics.
-% To create its scanner-grid template, set cfg.saveAttenuationMap = true and
-% cfg.stopAfterSavingAttenuationMap = true, then edit the saved MAT file.
-cfg.groundTruthFile = "MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat";
+cfg.groundTruthFile = fullfile(cfg.outputDir, "XCAT_attenuation_map.mat");
 cfg.groundTruthVariable = "ground_truth";
 cfg.saveAttenuationMap = false;
 cfg.stopAfterSavingAttenuationMap = false;
 
-% CNR uses a labeled mask from cfg.groundTruthFile. Label 1 is signal,
-% label 2 is background, and label 0 is ignored.
+% CNR and signal CV use a labeled mask from cfg.groundTruthFile. Label 1 is
+% signal, label 2 is background, and label 0 is ignored.
 cfg.cnrMaskVariable = "CNR_mask";
 
 % Reconstruction and comparison checkpoints.
 cfg.reconstructionIterations = 8;
-cfg.comparisonIterations = [1 2 3 4 5 6 7 8];% 12 16 24 32];
+cfg.comparisonIterations = 1:8;
 cfg.multiResolutionVoxelFactors = [1 2 4 8];
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
@@ -46,13 +44,10 @@ cfg.multiResolutionVoxelFactors = [1 2 4 8];
 % Slice plots use this OSEM iteration for full-FOV, truncated, and multires.
 cfg.shareSliceColorScale = false;
 cfg.slicePlotIteration = 8;
-cfg.sliceIndex = 12;
-cfg.sliceClim = [0 25];
+cfg.sliceIndex = 24;
+cfg.sliceClim = [0 1000];
 cfg.metricTimingFigureSize = [270 405];
 cfg.sliceFigureSize = [600 600];
-
-% High-resolution-region checkpoint volumes are always saved before plotting.
-cfg.saveHighResolutionIterationVolumes = true;
 
 % Capture implementation-2 per-iteration timings from verbose output.
 cfg.logIterationTiming = true;
@@ -62,9 +57,12 @@ cfg.plotIterationTiming = true;
 
 results = run_multiresolution_comparison(cfg);
 %%
-plotFiles = mr_compare_plot_results(results);
-%%
+plotResults = mr_compare_recompute_metrics(results.resultsFile, ...
+    ["cnr", "signal_cv", "ms_ssim", "log_likelihood"]);
+plotResults.config.sliceClim = [0 600];
+plotFiles = mr_compare_plot_results(plotResults);
 
+%%
 plotFiles = mr_compare_plot_results(results.resultsFile);
 
 disp(results.metrics)

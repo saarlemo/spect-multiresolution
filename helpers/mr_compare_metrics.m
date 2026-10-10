@@ -55,6 +55,8 @@ for metric = metrics(:)'
             rec.ms_ssim = mr_compare_ms_ssim(reference, estimate);
         case "cnr"
             rec.cnr = mr_compare_cnr(reference, estimate, cfg);
+        case "signal_cv"
+            rec.signal_cv = mr_compare_signal_cv(reference, estimate, cfg);
     end
 end
 end

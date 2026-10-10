@@ -9,13 +9,18 @@ if nargin < 1 || isempty(cfg)
     cfg = mr_compare_config();
 end
 
-suiteDir = fileparts(mfilename("fullpath"));
-repoRoot = fileparts(suiteDir);
-addpath(suiteDir);
-addpath(genpath(fullfile(repoRoot, "source", "m-files")));
-veritonHelperDir = fullfile(repoRoot, "VeritonCT", "codex-output");
-if exist(veritonHelperDir, "dir")
-    addpath(genpath(veritonHelperDir));
+setup_multiresolution_comparison();
+cfg = mr_compare_finalize_config(cfg);
+
+if ~cfg.stopAfterSavingAttenuationMap
+    if strlength(string(cfg.groundTruthFile)) == 0
+        error("mr_compare:GroundTruthRequired", ...
+            "Set cfg.groundTruthFile before reconstruction. Set cfg.stopAfterSavingAttenuationMap=true only when creating the attenuation-map template.");
+    end
+    if ~isfile(cfg.groundTruthFile)
+        error("mr_compare:GroundTruthFileNotFound", ...
+            "Ground-truth file does not exist: %s", string(cfg.groundTruthFile));
+    end
 end
 
 if ~exist(cfg.outputDir, "dir")
@@ -24,7 +29,6 @@ end
 
 baseOptions = mr_compare_load_options(cfg);
 baseOptions = mr_compare_prepare_base_options(baseOptions);
-cfg = mr_compare_finalize_config(cfg);
 [referenceMetrics, updateMetrics, projectionMetrics, sliceMetrics] = ...
     mr_compare_split_metrics(cfg.metrics);
 fullFovOptions = mr_compare_make_full_fov_options(baseOptions, cfg);

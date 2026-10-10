@@ -10,6 +10,8 @@ if nargin < 2
     cfgOverrides = struct();
 end
 
+setup_multiresolution_comparison();
+
 results = load_results(resultsInput);
 cfg = results.config;
 cfg = apply_overrides(cfg, cfgOverrides);

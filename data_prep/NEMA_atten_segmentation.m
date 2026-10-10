@@ -1,6 +1,14 @@
 clear;clc;
+dataPrepDir = fileparts(mfilename("fullpath"));
+suiteDir = fileparts(dataPrepDir);
+repoRoot = fileparts(suiteDir);
+addpath(suiteDir);
+setup_multiresolution_comparison();
+attenuationMapFile = fullfile(repoRoot, ...
+    "MultiResResults_NEMA_256fov_8i12s_normalized", "NEMA_attenuation_map.mat");
+
 %% Load data and mask
-load('MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat');
+load(attenuationMapFile);
 I = alignedCtMuMap;
 I_mask = imbinarize(alignedCtMuMap);
 
@@ -442,7 +450,7 @@ end
 L3D = L3D_sorted;
 
 volume3Dviewer(L3D)
-save("MultiResResults_NEMA_256fov/NEMA_attenuation_map.mat", "L3D", "-append")
+save(attenuationMapFile, "L3D", "-append")
 
 %% Helper function
 function BWmid = interpolateBinaryMask(BW1, BW2, alpha)

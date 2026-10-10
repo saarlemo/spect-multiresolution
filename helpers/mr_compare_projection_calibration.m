@@ -81,7 +81,7 @@ end
 
 measuredAll = flatten_static_array(param.SinM, "SinM");
 additiveAll = additive_prediction(param, numel(measuredAll));
-mask = projection_mask(param, numel(measuredAll));
+mask = mr_compare_projection_mask(param, numel(measuredAll));
 corrVector = additional_correction(param);
 
 subsets = double(param.subsets);
@@ -173,33 +173,6 @@ reconstructScatter = isfield(param, "reconstruct_scatter") ...
     && param.reconstruct_scatter;
 tf = (randomsCorrection || scatterCorrection) && ordinaryPoisson ...
     && ~reconstructTrues && ~reconstructScatter;
-end
-
-function included = projection_mask(param, measurementCount)
-included = true(measurementCount, 1);
-if ~isfield(param, "useMaskFP") || ~param.useMaskFP ...
-        || ~isfield(param, "maskFP") || isempty(param.maskFP)
-    return
-end
-mask = flatten_static_array(param.maskFP, "maskFP");
-if isscalar(mask)
-    included(:) = logical(mask);
-    return
-end
-if numel(mask) == measurementCount
-    included = logical(mask);
-    return
-end
-
-projectionBinCount = double(param.nRowsD) * double(param.nColsD);
-if numel(mask) == projectionBinCount ...
-        && mod(measurementCount, projectionBinCount) == 0
-    included = repmat(logical(mask), measurementCount / projectionBinCount, 1);
-    return
-end
-error("mr_compare:ProjectionCalibrationMaskSize", ...
-    "maskFP contains %d values but the measurement domain contains %d.", ...
-    numel(mask), measurementCount);
 end
 
 function corrVector = additional_correction(param)
