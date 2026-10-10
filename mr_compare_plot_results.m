@@ -29,7 +29,7 @@ if isfield(cfg, "logIterationTiming") && cfg.logIterationTiming ...
     plotFiles.timing = mr_compare_plot_timing(results.iterationTiming, cfg);
 end
 
-caseVolumes = get_slice_volumes(results, cfg);
+[caseVolumes, contextSlices] = get_slice_volumes(results, cfg);
 referenceHigh = [];
 if isfield(results, "groundTruth") && isfield(results.groundTruth, "enabled") ...
         && results.groundTruth.enabled && isfield(results.groundTruth, "highResolutionVolume")
@@ -42,22 +42,28 @@ if isfield(results, "fullReconSlice")
         "Ground truth full FOV");
 end
 plotFiles.fullFovRecon = "";
-if isfield(results, "fullFovReconSlice")
-    plotFiles.fullFovRecon = mr_compare_save_full_recon_slice(results.fullFovReconSlice, cfg, ...
+fullFovReconSlice = context_slice_or_result(contextSlices, "fullFov", results, "fullFovReconSlice");
+if ~isempty(fullFovReconSlice)
+    plotFiles.fullFovRecon = mr_compare_save_full_recon_slice(fullFovReconSlice, cfg, ...
         "full_fov_recon", "Full-FOV reconstruction");
 end
 plotFiles.fullTruncatedRecon = "";
-if isfield(results, "fullTruncatedReconSlice")
-    plotFiles.fullTruncatedRecon = mr_compare_save_full_recon_slice(results.fullTruncatedReconSlice, cfg, ...
+fullTruncatedReconSlice = context_slice_or_result(contextSlices, "truncated", results, "fullTruncatedReconSlice");
+if ~isempty(fullTruncatedReconSlice)
+    plotFiles.fullTruncatedRecon = mr_compare_save_full_recon_slice(fullTruncatedReconSlice, cfg, ...
         "truncated_full_recon", "Truncated FOV zero-padded");
 end
 plotFiles.fullMultiresRecon = strings(0, 1);
-if isfield(results, "fullMultiresReconSlices")
-    names = fieldnames(results.fullMultiresReconSlices);
+fullMultiresReconSlices = contextSlices.multires;
+if isempty(fieldnames(fullMultiresReconSlices)) && isfield(results, "fullMultiresReconSlices")
+    fullMultiresReconSlices = results.fullMultiresReconSlices;
+end
+if ~isempty(fieldnames(fullMultiresReconSlices))
+    names = fieldnames(fullMultiresReconSlices);
     for ii = 1:numel(names)
         name = string(names{ii});
         plotFiles.fullMultiresRecon(end + 1, 1) = mr_compare_save_full_recon_slice( ...
-            results.fullMultiresReconSlices.(names{ii}), cfg, name + "_full_recon", ...
+            fullMultiresReconSlices.(names{ii}), cfg, name + "_full_recon", ...
             multires_full_recon_label(name));
     end
 end
@@ -107,8 +113,9 @@ end
 cfg.useLatexInterpreter = logical(cfg.useLatexInterpreter);
 end
 
-function caseVolumes = get_slice_volumes(results, cfg)
+function [caseVolumes, contextSlices] = get_slice_volumes(results, cfg)
 caseVolumes = results.sliceVolumes;
+contextSlices = struct("fullFov", [], "truncated", [], "multires", struct());
 if ~isfield(results, "config") || ~isfield(results.config, "slicePlotIteration") ...
         || cfg.slicePlotIteration == results.config.slicePlotIteration
     return
@@ -144,10 +151,48 @@ try
                 iterationVolumes.(name).volumes, iterationVolumes.(name).iterations, cfg.slicePlotIteration);
         end
     end
+    if isfield(iterationVolumes, "fullFovSliceImages")
+        savedSlices = iterationVolumes.fullFovSliceImages;
+        contextSlices.fullFov = get_saved_context_slice(savedSlices, "full_fov", cfg.slicePlotIteration);
+        contextSlices.truncated = get_saved_context_slice(savedSlices, "truncated", cfg.slicePlotIteration);
+        for ii = 1:numel(names)
+            name = names{ii};
+            if startsWith(name, "multires_")
+                contextSlices.multires.(name) = get_saved_context_slice( ...
+                    savedSlices, name, cfg.slicePlotIteration);
+            end
+        end
+    end
 catch ME
     warning("mr_compare:SliceIterationUnavailable", ...
         "Using saved slice volumes from iteration %d because iteration %d could not be loaded: %s", ...
         results.config.slicePlotIteration, cfg.slicePlotIteration, ME.message);
     caseVolumes = results.sliceVolumes;
+    contextSlices = struct("fullFov", [], "truncated", [], "multires", struct());
+end
+end
+
+function sliceData = get_saved_context_slice(savedSlices, name, iteration)
+sliceData = [];
+if ~isfield(savedSlices, name) || ~isfield(savedSlices, "iterations")
+    return
+end
+frameIndex = find(double(savedSlices.iterations) == double(iteration), 1, "first");
+if isempty(frameIndex)
+    return
+end
+images = savedSlices.(name);
+sliceData = struct( ...
+    "image", images(:, :, frameIndex), ...
+    "highResolutionRectangle", savedSlices.highResolutionRectangle, ...
+    "highResolutionSliceIndex", savedSlices.highResolutionSliceIndex, ...
+    "fullFovSliceIndex", savedSlices.fullFovSliceIndex, ...
+    "reconstructionIteration", double(iteration));
+end
+
+function sliceData = context_slice_or_result(contextSlices, contextName, results, resultName)
+sliceData = contextSlices.(contextName);
+if isempty(sliceData) && isfield(results, resultName)
+    sliceData = results.(resultName);
 end
 end
