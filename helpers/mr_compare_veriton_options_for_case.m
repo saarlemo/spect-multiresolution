@@ -63,6 +63,9 @@ options.flipImageY = false;
 options.flipImageZ = false;
 
 options.useTotLength = true;
+% Use the SPECT emission-probability super ellipse with total-length
+% normalization. NEMA gets its measured geometry from the Veriton loader;
+% XCAT's measured geometry is applied below from the simulation inputs on LUMI.
 options.useEFOV = true;
 options.eFOVSize = [256 * options.dPitchX, 256 * options.dPitchX, 256 * options.dPitchY];
 options.eFOVShift = -[options.oOffsetX, options.oOffsetY, options.oOffsetZ];
@@ -73,7 +76,7 @@ options.storeMultiResolution = true;
 
 options.attenuation_correction = true;
 options.CT_attenuation = true;
-options.useMaskBP = true;
+options.useMaskBP = false;
 options.scatter_correction = true;
 if caseName == "XCAT"
     % Match the peak and lower scatter channels saved by xcat_210MBq_v8.
@@ -125,6 +128,25 @@ if loadData
              "gFilterSpacing for the projector type 2 PSF."]);
     end
 end
+
+if caseName == "XCAT"
+    % The XCAT v8 Slurm script uses the Veriton motion/calibration inputs in
+    % /scratch/project_462001307/simulations/data/xCAT/xCAT_v5. Its
+    % info_Ver2.0.csv records center=(0.78,-25.23) mm, radii=(221.62,158.90)
+    % mm, power=2 in vendor x=right/y=up coordinates. Match VeritonCT's
+    % vendor-to-OMEGA mapping (x<->y) and keep this scanner ellipse fixed
+    % when the reconstruction grid is offset or extended.
+    options.ellipseCenterX = -25.23;
+    options.ellipseCenterY = 0.78;
+    options.ellipseCenterZ = 0;
+    options.ellipseRadiusX = 158.90;
+    options.ellipseRadiusY = 221.62;
+    options.ellipseRadiusZ = options.axial_fov / 2;
+    options.ellipsePower = 2;
+    options.ellipseParametersDerived = false;
+    options.ellipseCenterOffsetApplied = true;
+end
+
 options.beta_temporal = 0.8;
 options.temporal_smoothness = false;
 options.temporalTV = false;
