@@ -5,7 +5,7 @@ setup_multiresolution_comparison();
 tests = functiontests(localfunctions);
 end
 
-function testProjectionMetricsRequireStoredForwardProjections(testCase)
+function testProjectionMetricsRequireSavedFullDataLikelihood(testCase)
 outputDir = string(tempname);
 mkdir(outputDir);
 testCase.addTeardown(@() rmdir(outputDir, "s"));
@@ -40,7 +40,7 @@ results.metrics = synthetic_projection_metrics();
 save(resultsFile, "results", "-v7.3");
 
 verifyError(testCase, @() mr_compare_recompute_metrics(resultsFile), ...
-    "mr_compare:ProjectionMetricsUnavailable");
+    "mr_compare:FullDataLikelihoodUnavailable");
 end
 
 function testMetricArgumentReplacesSavedMetricSelection(testCase)
@@ -129,7 +129,7 @@ verifyEqual(testCase, unique(actual.metrics.referenceType), "true_ground_truth")
 verifyEqual(testCase, actual.metrics.ms_ssim, ones(6, 1));
 end
 
-function testLogLikelihoodIsRecomputedFromSavedForwardProjections(testCase)
+function testLogLikelihoodUsesSavedSameCheckpointFullDataValues(testCase)
 outputDir = string(tempname);
 mkdir(outputDir);
 testCase.addTeardown(@() rmdir(outputDir, "s"));
@@ -150,22 +150,21 @@ iterationVolumes = struct();
 iterationVolumes.full_fov = synthetic_case(2);
 iterationVolumes.truncated = synthetic_case(2);
 iterationVolumes.multires_2x = synthetic_case(2);
-forwardProjections = struct();
-forwardProjections.full_fov = synthetic_projection_data();
-forwardProjections.truncated = synthetic_projection_data();
-forwardProjections.multires_2x = synthetic_projection_data();
-save(iterationVolumeFile, "iterationVolumes", "forwardProjections", "-v7.3");
+firstIteration = 3 * log(2) - 3;
+secondIteration = 2 * log(2) + 3 * log(3) - 5;
+caseNames = ["full_fov", "truncated", "multires_2x"];
+for fieldName = caseNames
+    iterationVolumes.(fieldName).logLikelihoodIterations = [1; 2];
+    iterationVolumes.(fieldName).logLikelihoodValues = [firstIteration; secondIteration];
+end
+save(iterationVolumeFile, "iterationVolumes", "-v7.3");
 
-projectionOptions = synthetic_projection_options();
 results = struct();
 results.config = cfg;
 results.groundTruth = struct( ...
     "enabled", false, ...
     "highResolutionVolume", []);
 results.cnr = struct("metricConfig", struct());
-results.full_fov.options = projectionOptions;
-results.truncated.options = projectionOptions;
-results.multires_2x.options = projectionOptions;
 results.iterationVolumeFile = iterationVolumeFile;
 results.resultsFile = resultsFile;
 results.metricsFile = "";
@@ -175,8 +174,6 @@ save(resultsFile, "results", "-v7.3");
 
 actual = mr_compare_recompute_metrics(resultsFile);
 
-firstIteration = 3 * log(2) - 3;
-secondIteration = 2 * log(2) + 3 * log(3) - 5;
 expected = repmat([firstIteration; secondIteration], 3, 1);
 verifyEqual(testCase, actual.metrics.referenceType, repmat("measurements", 6, 1));
 verifyEqual(testCase, actual.metrics.log_likelihood, expected, "AbsTol", 1e-12);
@@ -280,29 +277,6 @@ data = struct();
 data.iterations = [1 2];
 data.volumes = ones(32, 32, 32, 2, "single");
 data.initialVolume = ones(32, 32, 32, "single");
-end
-
-function data = synthetic_projection_data()
-data = struct();
-data.values = {single([1; 2]); single([2; 3])};
-end
-
-function options = synthetic_projection_options()
-options = struct();
-options.implementation = 2;
-options.mrCompareInputImplementation = 2;
-options.subsets = 1;
-options.subset_type = 0;
-options.listmode = false;
-options.projector_type = 1;
-options.nRowsD = 1;
-options.nColsD = 1;
-options.Nx = 2;
-options.Ny = 2;
-options.Nz = 2;
-options.nMultiVolumes = 0;
-options.useMaskBP = false;
-options.SinM = single([2; 3]);
 end
 
 function metrics = synthetic_projection_metrics()

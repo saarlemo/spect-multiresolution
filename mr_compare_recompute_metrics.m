@@ -6,9 +6,9 @@ function results = mr_compare_recompute_metrics(resultsFile, metrics)
 %   results = mr_compare_recompute_metrics("experiment_results.mat", ...
 %       ["ms_ssim", "rmse", "cnr", "signal_cv"]);
 %
-% Image-domain, update, and measurement-domain log-likelihood metrics are
-% recomputed without running a reconstruction. Log-likelihood requires the
-% forward projections stored in the checkpoint MAT file.
+% Image-domain and update metrics are recomputed from saved checkpoints.
+% Full-data log-likelihood values are saved during reconstruction after
+% reprojecting each checkpoint image across every measurement subset.
 
 arguments
     resultsFile (1, 1) string
@@ -43,23 +43,12 @@ results.config = cfg;
     mr_compare_split_metrics(cfg.metrics);
 
 iterationVolumeFile = resolve_iteration_volume_file(results, resultsFile, cfg);
-fileVariables = whos("-file", iterationVolumeFile);
-availableVariables = string({fileVariables.name});
-if ~isempty(projectionMetrics) && any(availableVariables == "forwardProjections")
-    loadedIterations = load(iterationVolumeFile, "iterationVolumes", "forwardProjections");
-else
-    loadedIterations = load(iterationVolumeFile, "iterationVolumes");
-end
+loadedIterations = load(iterationVolumeFile, "iterationVolumes");
 if ~isfield(loadedIterations, "iterationVolumes")
     error("mr_compare:InvalidIterationVolumeFile", ...
         "Expected a struct named 'iterationVolumes' in %s.", iterationVolumeFile);
 end
 iterationVolumes = loadedIterations.iterationVolumes;
-forwardProjections = struct();
-if isfield(loadedIterations, "forwardProjections") ...
-        && isstruct(loadedIterations.forwardProjections)
-    forwardProjections = loadedIterations.forwardProjections;
-end
 
 [trueReference, metricConfig] = saved_reference_context( ...
     results, [referenceMetrics sliceMetrics]);
@@ -98,7 +87,7 @@ for ii = 1:numel(caseNames)
 end
 
 records = append_recomputed_projection_records( ...
-    records, results, forwardProjections, caseNames, cfg, projectionMetrics);
+    records, iterationVolumes, caseNames, cfg, projectionMetrics);
 results.metrics = mr_compare_metric_records_to_table(records);
 results.iterationVolumeFile = string(iterationVolumeFile);
 if ~isempty(activeUnknownReport)
@@ -266,38 +255,47 @@ previousVolume = get_checkpoint( ...
 end
 
 function records = append_recomputed_projection_records( ...
-        records, results, forwardProjections, caseNames, cfg, projectionMetrics)
+        records, iterationVolumes, caseNames, cfg, projectionMetrics)
 if isempty(projectionMetrics)
     return
 end
 
 for ii = 1:numel(caseNames)
     fieldName = caseNames(ii);
-    if ~isfield(forwardProjections, fieldName) ...
-            || ~isstruct(forwardProjections.(fieldName)) ...
-            || ~isfield(forwardProjections.(fieldName), "values") ...
-            || isempty(forwardProjections.(fieldName).values) ...
-            || ~isfield(results, fieldName) ...
-            || ~isfield(results.(fieldName), "options")
-        error("mr_compare:ProjectionMetricsUnavailable", ...
-            "Cannot recompute measurement-domain metrics for '%s': its " + ...
-            "stored forward projections or reconstruction options are missing.", ...
+    caseData = iterationVolumes.(fieldName);
+    if ~isfield(caseData, "logLikelihoodIterations") ...
+            || ~isfield(caseData, "logLikelihoodValues") ...
+            || isempty(caseData.logLikelihoodIterations) ...
+            || numel(caseData.logLikelihoodIterations) ~= numel(caseData.logLikelihoodValues)
+        error("mr_compare:FullDataLikelihoodUnavailable", ...
+            "Cannot recompute full-data log_likelihood for '%s': this results file lacks " + ...
+            "same-checkpoint likelihood values. Rerun the reconstruction with log_likelihood enabled.", ...
             fieldName);
     end
 end
 
 for ii = 1:numel(caseNames)
     fieldName = caseNames(ii);
-    projectionData = forwardProjections.(fieldName);
     [modelName, factor] = case_metadata(fieldName);
-    projectionOptions = struct("param", results.(fieldName).options);
-    if isfield(projectionData, "nMeas") && ~isempty(projectionData.nMeas)
-        projectionOptions.nMeas = projectionData.nMeas;
-    end
+    caseData = iterationVolumes.(fieldName);
     for iteration = cfg.comparisonIterations(:)'
-        rec = mr_compare_log_likelihood( ...
-            projectionData.values, projectionOptions, ...
-            modelName, iteration, factor, projectionMetrics);
+        position = find(double(caseData.logLikelihoodIterations(:)) == iteration, 1, "first");
+        if isempty(position)
+            error("mr_compare:FullDataLikelihoodCheckpointUnavailable", ...
+                "No saved full-data log_likelihood for '%s' at iteration %d.", ...
+                fieldName, iteration);
+        end
+        rec = struct( ...
+            "referenceType", "measurements", ...
+            "model", string(modelName), ...
+            "iteration", double(iteration), ...
+            "voxelFactor", double(factor));
+        for metric = projectionMetrics(:)'
+            switch lower(string(metric))
+                case "log_likelihood"
+                    rec.log_likelihood = double(caseData.logLikelihoodValues(position));
+            end
+        end
         records{end + 1, 1} = rec; %#ok<AGROW>
     end
 end

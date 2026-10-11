@@ -52,10 +52,12 @@ else
     options.Nx = 48;
     options.Ny = 48;
     options.Nz = 48;
-    % Place the XCAT high-resolution ROI down and right by eight detector
-    % pitches in the transverse plane. Keep its axial source region fixed.
-    options.oOffsetX = -8 * options.dPitchX;
-    options.oOffsetY = 8 * options.dPitchY;
+    % Shift the XCAT high-resolution ROI down by two and left by three
+    % coarsest (8x) voxel widths in the transverse plane. Keep its axial
+    % source region fixed. These offsets remain aligned to the 8-pitch
+    % multiresolution lattice.
+    options.oOffsetX = 8 * options.dPitchX;
+    options.oOffsetY = -16 * options.dPitchY;
     options.oOffsetZ = 14 * options.dPitchY;
     options.normalization_correction = false;
     options.useMaskFP = false;

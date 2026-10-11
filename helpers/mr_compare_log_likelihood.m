@@ -1,5 +1,5 @@
-function rec = mr_compare_log_likelihood(forwardProjection, opt, modelName, iteration, factor, metrics)
-%MR_COMPARE_LOG_LIKELIHOOD Compute measurement-domain Poisson log-likelihood.
+function rec = mr_compare_log_likelihood(subsetProjections, opt, modelName, iteration, factor, metrics)
+%MR_COMPARE_LOG_LIKELIHOOD Score subset projections from one fixed image.
 
 if nargin < 6 || isempty(metrics)
     metrics = "log_likelihood";
@@ -12,7 +12,7 @@ rec.model = string(modelName);
 rec.iteration = double(iteration);
 rec.voxelFactor = double(factor);
 
-logLikelihood = compute_log_likelihood(forwardProjection, opt, iteration);
+logLikelihood = compute_log_likelihood(subsetProjections, opt);
 for metric = metrics(:)'
     switch lower(string(metric))
         case "log_likelihood"
@@ -21,47 +21,66 @@ for metric = metrics(:)'
 end
 end
 
-function value = compute_log_likelihood(forwardProjection, opt, iteration)
+function value = compute_log_likelihood(subsetProjections, opt)
 param = struct_or_object_value(opt, "param");
 if isempty(param)
     param = opt;
 end
 
-if isempty(forwardProjection)
+if ~iscell(subsetProjections) || isempty(subsetProjections)
     error("mr_compare:MissingForwardProjection", ...
-        "log_likelihood requires OMEGA storeFP output, but the returned forward projection is empty.");
-end
-if ~is_implementation2_forward_projection(forwardProjection, param)
-    error("mr_compare:LogLikelihoodRequiresImplementation2", ...
-        "log_likelihood requires implementation-2 storeFP cells. Returned implementation=%s, input implementation=%s, fp class=%s.", ...
-        implementation_text(param, "implementation"), ...
-        implementation_text(param, "mrCompareInputImplementation"), ...
-        string(class(forwardProjection)));
+        "log_likelihood requires one freshly computed forward projection per subset from the same saved image.");
 end
 
 subsets = 1;
 if isfield(param, "subsets") && ~isempty(param.subsets)
     subsets = double(param.subsets(1));
 end
-pituus = measurement_offsets(opt, param, subsets, forwardProjection);
+pituus = measurement_offsets(opt, param, subsets, subsetProjections);
 sinogram = measurement_data(param);
+included = mr_compare_projection_mask(param, numel(sinogram));
+isTof = isfield(param, "TOF") && param.TOF;
+if isTof
+    if ~isfield(param, "TOF_bins") || isempty(param.TOF_bins)
+        error("mr_compare:MissingTofBins", ...
+            "TOF log_likelihood requires param.TOF_bins.");
+    end
+    included = reshape(included, numel(included) / double(param.TOF_bins), double(param.TOF_bins));
+elseif isfield(param, "projector_type") && param.projector_type == 6
+    included = reshape(included, param.nRowsD, param.nColsD, []);
+end
 
 value = 0;
 for subsetIndex = 1:subsets
-    % Implementation 2 returns FP cells in iteration-major subset order.
-    % opt.param.SinM has already been reordered by parseInputData, so these
-    % pituus blocks match the stored FP cells without undoing options.index.
-    lambda = double(forward_projection_subset(forwardProjection, iteration, subsetIndex, subsets));
+    % Each subset projection was recomputed from the same saved image.
+    % The measurement arrays use the subset ordering established by
+    % parseInputData, so these contiguous offsets match each projector call.
+    lambda = double(forward_projection_subset(subsetProjections, subsetIndex, subsets));
     measured = double(split_measurement(param, sinogram, pituus, subsetIndex));
     additive = additive_prediction(param, pituus, subsetIndex, numel(lambda));
     lambda = lambda + additive;
     if numel(measured) ~= numel(lambda)
         error("mr_compare:LogLikelihoodSizeMismatch", ...
-            "Forward projection length (%d) does not match measurement length (%d) for iteration %d subset %d.", ...
-            numel(lambda), numel(measured), iteration, subsetIndex);
+            "Forward projection length (%d) does not match measurement length (%d) for subset %d.", ...
+            numel(lambda), numel(measured), subsetIndex);
     end
 
-    valid = isfinite(measured) & isfinite(lambda);
+    firstMaskIndex = pituus(subsetIndex) * measurement_stride(param) + 1;
+    lastMaskIndex = pituus(subsetIndex + 1) * measurement_stride(param);
+    if isTof
+        subsetIncluded = included(firstMaskIndex:lastMaskIndex, :);
+    elseif isfield(param, "projector_type") && param.projector_type == 6
+        subsetIncluded = included(:, :, firstMaskIndex:lastMaskIndex);
+    else
+        subsetIncluded = included(firstMaskIndex:lastMaskIndex);
+    end
+    subsetIncluded = subsetIncluded(:);
+    if numel(subsetIncluded) ~= numel(lambda)
+        error("mr_compare:ProjectionMaskSizeMismatch", ...
+            "Projection mask length (%d) does not match subset projection length (%d).", ...
+            numel(subsetIncluded), numel(lambda));
+    end
+    valid = isfinite(measured) & isfinite(lambda) & subsetIncluded;
     measured = measured(valid);
     lambda = max(lambda(valid), realmin("double"));
     % Drop the constant -gammaln(y + 1) term; it is identical for every method.
@@ -69,41 +88,7 @@ for subsetIndex = 1:subsets
 end
 end
 
-function tf = is_implementation2_forward_projection(forwardProjection, param)
-tf = iscell(forwardProjection);
-if has_scalar_value(param, "implementation", 2)
-    tf = true;
-end
-if has_scalar_value(param, "mrCompareInputImplementation", 2)
-    tf = true;
-end
-end
-
-function tf = has_scalar_value(param, fieldName, expected)
-tf = false;
-value = struct_or_object_value(param, fieldName);
-if isempty(value)
-    return
-end
-value = double(value);
-tf = isscalar(value) && value == expected;
-end
-
-function text = implementation_text(param, fieldName)
-value = struct_or_object_value(param, fieldName);
-if isempty(value)
-    text = "<missing>";
-    return
-end
-value = double(value);
-if isscalar(value)
-    text = string(value);
-else
-    text = "[" + strjoin(string(value(:).'), " ") + "]";
-end
-end
-
-function pituus = measurement_offsets(opt, param, subsets, forwardProjection)
+function pituus = measurement_offsets(opt, param, subsets, subsetProjections)
 optNMeas = struct_or_object_value(opt, "nMeas");
 paramNMeas = struct_or_object_value(param, "nMeas");
 if numel(optNMeas) >= subsets + 1
@@ -111,7 +96,7 @@ if numel(optNMeas) >= subsets + 1
 elseif numel(paramNMeas) >= subsets + 1
     pituus = double(paramNMeas(1:subsets + 1));
 else
-    pituus = infer_measurement_offsets_from_fp(forwardProjection, param, subsets);
+    pituus = infer_measurement_offsets_from_fp(subsetProjections, param, subsets);
 end
 end
 
@@ -124,24 +109,24 @@ elseif isobject(obj) && isprop(obj, fieldName)
 end
 end
 
-function pituus = infer_measurement_offsets_from_fp(forwardProjection, param, subsets)
-if ~iscell(forwardProjection) || numel(forwardProjection) < subsets
+function pituus = infer_measurement_offsets_from_fp(subsetProjections, param, subsets)
+if ~iscell(subsetProjections) || numel(subsetProjections) < subsets
     error("mr_compare:MissingMeasurementOffsets", ...
-        "log_likelihood could not find opt.nMeas and could not infer subset lengths from storeFP.");
+        "log_likelihood could not find opt.nMeas and could not infer subset lengths from fresh projections.");
 end
 
 unit = measurement_offset_unit(param);
 subsetLengths = zeros(subsets, 1);
 for subsetIndex = 1:subsets
-    fp = forwardProjection{subsetIndex};
+    fp = subsetProjections{subsetIndex};
     if isempty(fp)
         error("mr_compare:MissingMeasurementOffsets", ...
-            "log_likelihood could not infer subset length because storeFP{%d} is empty.", subsetIndex);
+            "log_likelihood could not infer subset length because subset projection %d is empty.", subsetIndex);
     end
     subsetLength = double(numel(fp)) / unit;
     if abs(subsetLength - round(subsetLength)) > 1e-6
         error("mr_compare:MissingMeasurementOffsets", ...
-            "storeFP{%d} length (%d) is not divisible by the expected measurement block unit (%g).", ...
+            "Subset projection %d length (%d) is not divisible by the expected measurement block unit (%g).", ...
             subsetIndex, numel(fp), unit);
     end
     subsetLengths(subsetIndex) = round(subsetLength);
@@ -153,7 +138,7 @@ function sinogram = measurement_data(param)
 sinogram = struct_or_object_value(param, "SinM");
 if isempty(sinogram)
     error("mr_compare:MissingMeasurements", ...
-        "log_likelihood requires param.SinM measurements in the returned options.");
+        "log_likelihood requires param.SinM measurements in the projector options.");
 end
 if iscell(sinogram)
     sinogram = cell2mat(sinogram(:));
@@ -183,24 +168,16 @@ end
 measured = measured(:);
 end
 
-function fp = forward_projection_subset(forwardProjection, iteration, subsetIndex, subsets)
-if iscell(forwardProjection)
-    cellIndex = (double(iteration) - 1) * subsets + subsetIndex;
-    if cellIndex < 1 || cellIndex > numel(forwardProjection)
-        error("mr_compare:MissingForwardProjectionIteration", ...
-            "No stored forward projection for iteration %d subset %d.", iteration, subsetIndex);
-    end
-    fp = forwardProjection{cellIndex};
-else
-    if ndims(forwardProjection) < 4
-        error("mr_compare:UnsupportedForwardProjectionFormat", ...
-            "Unsupported numeric storeFP output for log_likelihood.");
-    end
-    fp = forwardProjection(:, :, :, iteration);
+function fp = forward_projection_subset(subsetProjections, subsetIndex, subsets)
+if subsetIndex < 1 || subsetIndex > numel(subsetProjections) || numel(subsetProjections) < subsets
+    error("mr_compare:MissingForwardProjectionSubset", ...
+        "No freshly computed full-data projection for subset %d (expected %d subsets).", ...
+        subsetIndex, subsets);
 end
+fp = subsetProjections{subsetIndex};
 if isempty(fp)
     error("mr_compare:EmptyForwardProjectionCell", ...
-        "Stored forward projection is empty for iteration %d subset %d.", iteration, subsetIndex);
+        "Freshly computed forward projection is empty for subset %d.", subsetIndex);
 end
 fp = fp(:);
 end
@@ -248,12 +225,14 @@ end
 
 function tf = uses_additive_correction(param)
 randomsCorrection = isfield(param, "randoms_correction") && param.randoms_correction;
-scatterCorrection = isfield(param, "scatter_correction") && param.scatter_correction;
+scatterCorrection = isfield(param, "scatter_correction") && param.scatter_correction ...
+    && isfield(param, "subtract_scatter") && param.subtract_scatter;
+ordinaryPoisson = ~isfield(param, "ordinaryPoisson") || param.ordinaryPoisson;
 correctionsDuringReconstruction = ~isfield(param, "corrections_during_reconstruction") ...
     || param.corrections_during_reconstruction;
 reconstructTrues = isfield(param, "reconstruct_trues") && param.reconstruct_trues;
 reconstructScatter = isfield(param, "reconstruct_scatter") && param.reconstruct_scatter;
-tf = (randomsCorrection || scatterCorrection) && correctionsDuringReconstruction ...
+tf = (randomsCorrection || scatterCorrection) && ordinaryPoisson && correctionsDuringReconstruction ...
     && ~reconstructTrues && ~reconstructScatter;
 end
 

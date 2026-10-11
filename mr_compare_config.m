@@ -43,12 +43,13 @@ cfg.multiResolutionOnly = false;
 % never rescales individual reconstruction methods.
 % "slice_ms_ssim" computes one 2-D multiscale SSIM value per slice at every
 % cfg.comparisonIterations checkpoint using cfg.sliceMetricDimension.
-% Add "log_likelihood" to compute the Poisson
-% measurement log-likelihood from implementation-2 storeFP output. After a
-% run, image/update metrics can be changed and recomputed without reconstructing:
+% Add "log_likelihood" to compute the full-data Poisson log-likelihood at
+% each saved checkpoint. Every measurement subset is forward-projected from
+% that same saved image. After a run, image/update metrics can be changed and
+% recomputed without reconstructing; saved full-data likelihood scalars are
+% reused when log_likelihood was enabled during reconstruction:
 %   mr_compare_recompute_metrics(resultsFile, newMetrics)
-% This uses the referenced checkpoint MAT file, including stored forward
-% projections when log-likelihood was enabled during reconstruction.
+% The older mixed-state subset projections are not used for this metric.
 cfg.metrics = ["ms_ssim", "slice_ms_ssim", "nrmse", "rmse" "mae" "psnr" "corr"];
 cfg.sliceMetricDimension = 3;
 

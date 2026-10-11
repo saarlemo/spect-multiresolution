@@ -75,7 +75,6 @@ end
 records = {};
 caseVolumes = struct();
 iterationVolumes = struct();
-forwardProjections = struct();
 activeUnknownTables = {};
 iterationVolumes.referenceIteration = "true_ground_truth";
 iterationVolumes.referenceComparisons = struct( ...
@@ -110,9 +109,6 @@ else
     iterationVolumes.full_fov.iterations = double(methodSaveIterations);
     iterationVolumes.full_fov.volumes = mr_compare_crop_saved_full_fov_iterations( ...
         fullFovPz, methodSaveIterations, baseOptions, fullFovOptions);
-    if ~isempty(projectionMetrics)
-        forwardProjections.full_fov = pack_forward_projection_data(fullFovFp, fullFovOpt);
-    end
     if trueReference.enabled
         iterationVolumes.full_fov.referenceVolume = trueReference.highResolutionVolume;
         results.full_fov.referenceVolume = trueReference.highResolutionVolume;
@@ -134,8 +130,9 @@ else
         end
         records = append_previous_iteration_record(records, fullHigh, iterationVolumes.full_fov.volumes, ...
             fullFovInitial, methodSaveIterations, "full_fov", iter, NaN, updateMetrics);
-        records = append_projection_metric_record(records, fullFovFp, fullFovOpt, ...
-            "full_fov", iter, NaN, projectionMetrics);
+        [records, projectionRec] = append_projection_metric_record(records, ...
+            fullFovOpt, fullVol, fullFovOptions, "full_fov", iter, NaN, projectionMetrics);
+        iterationVolumes = store_projection_metric(iterationVolumes, "full_fov", projectionRec);
         if iter == cfg.slicePlotIteration
             caseVolumes.full_fov = fullHigh;
             results.full_fov.highResolutionVolume = fullHigh;
@@ -166,9 +163,6 @@ else
     print_active_unknown_summary(results.truncated.activeUnknowns, "truncated");
     iterationVolumes.truncated.iterations = double(methodSaveIterations);
     iterationVolumes.truncated.volumes = mr_compare_stack_saved_iterations(truncatedPz, methodSaveIterations);
-    if ~isempty(projectionMetrics)
-        forwardProjections.truncated = pack_forward_projection_data(truncatedFp, truncatedOpt);
-    end
     if trueReference.enabled
         iterationVolumes.truncated.referenceVolume = trueReference.highResolutionVolume;
         results.truncated.referenceVolume = trueReference.highResolutionVolume;
@@ -187,8 +181,9 @@ else
         end
         records = append_previous_iteration_record(records, vol, iterationVolumes.truncated.volumes, truncatedInitial, ...
             methodSaveIterations, "truncated", iter, NaN, updateMetrics);
-        records = append_projection_metric_record(records, truncatedFp, truncatedOpt, ...
-            "truncated", iter, NaN, projectionMetrics);
+        [records, projectionRec] = append_projection_metric_record(records, ...
+            truncatedOpt, vol, truncatedOptions, "truncated", iter, NaN, projectionMetrics);
+        iterationVolumes = store_projection_metric(iterationVolumes, "truncated", projectionRec);
         if iter == cfg.slicePlotIteration
             caseVolumes.truncated = vol;
             truncatedFull = mr_compare_embed_high_resolution_volume(vol, highRegion, fullFovOptions);
@@ -220,15 +215,18 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
     timingSummary = append_timing_summary(timingSummary, mrTiming);
     iterationVolumes.(fieldName).iterations = double(methodSaveIterations);
     iterationVolumes.(fieldName).volumes = mr_compare_stack_saved_iterations(mrPz, methodSaveIterations);
-    if ~isempty(projectionMetrics)
-        forwardProjections.(fieldName) = pack_forward_projection_data(mrFp, mrOpt);
-    end
     if trueReference.enabled
         iterationVolumes.(fieldName).referenceVolume = trueReference.highResolutionVolume;
     end
     for iter = cfg.comparisonIterations(:)'
         mrFull = [];
         mrHigh = mr_compare_get_saved_iteration_volume(iterationVolumes.(fieldName).volumes, methodSaveIterations, iter);
+        if ~isempty(projectionMetrics)
+            mrModel = mr_compare_get_saved_multiresolution_cell(mrPz, methodSaveIterations, iter);
+            [records, projectionRec] = append_projection_metric_record(records, ...
+                mrOpt, mrModel, mrOptions, "multiresolution", iter, factor, projectionMetrics);
+            iterationVolumes = store_projection_metric(iterationVolumes, fieldName, projectionRec);
+        end
         if trueReference.enabled
             newRecords = mr_compare_reference_metric_records( ...
                 trueReference.highResolutionVolume, mrHigh, ...
@@ -237,8 +235,6 @@ for factor = cfg.multiResolutionVoxelFactors(:)'
         end
         records = append_previous_iteration_record(records, mrHigh, iterationVolumes.(fieldName).volumes, mrInitial, ...
             methodSaveIterations, "multiresolution", iter, factor, updateMetrics);
-        records = append_projection_metric_record(records, mrFp, mrOpt, ...
-            "multiresolution", iter, factor, projectionMetrics);
         if iter == cfg.slicePlotIteration
             caseVolumes.(sprintf("multires_%dx", factor)) = mrHigh;
             if isempty(mrFull)
@@ -312,7 +308,7 @@ iterationVolumeFile = cfg.highResolutionIterationVolumeFile;
 if strlength(string(iterationVolumeFile)) == 0
     iterationVolumeFile = fullfile(cfg.outputDir, cfg.experimentName + "_highres_iterations.mat");
 end
-save(iterationVolumeFile, "iterationVolumes", "forwardProjections", "-v7.3");
+save(iterationVolumeFile, "iterationVolumes", "-v7.3");
 results.iterationVolumeFile = string(iterationVolumeFile);
 
 resultsFile = fullfile(cfg.outputDir, cfg.experimentName + "_results.mat");
@@ -332,10 +328,13 @@ if isempty(projectionMetrics)
 end
 if isfield(options, "implementation") && double(options.implementation) ~= 2
     error("mr_compare:LogLikelihoodRequiresImplementation2", ...
-        "log_likelihood for %s requires implementation 2 because other storeFP paths may not return predicted counts.", ...
+        "Full-data log_likelihood for %s currently requires implementation 2.", ...
         string(caseName));
 end
-options.storeFP = true;
+% The suite recomputes each checkpoint's projections from one fixed image.
+% Saving every OSEM subset projection would store mixed-state values and use
+% substantially more disk space.
+options.storeFP = false;
 end
 
 function timingSummary = append_timing_summary(timingSummary, timing)
@@ -388,44 +387,28 @@ rec = mr_compare_update_metrics(previousVolume, currentVolume, modelName, iterat
 records = append_metric_record(records, rec);
 end
 
-function records = append_projection_metric_record(records, forwardProjection, opt, modelName, iteration, factor, projectionMetrics)
+function [records, rec] = append_projection_metric_record( ...
+        records, projector, image, sourceOptions, modelName, iteration, factor, projectionMetrics)
+rec = [];
 if isempty(projectionMetrics)
     return
 end
 
-rec = mr_compare_log_likelihood(forwardProjection, opt, modelName, iteration, factor, projectionMetrics);
+rec = mr_compare_projected_log_likelihood( ...
+    projector, image, modelName, iteration, factor, projectionMetrics, sourceOptions);
 records = append_metric_record(records, rec);
 end
 
-function data = pack_forward_projection_data(forwardProjection, opt)
-data = struct();
-data.values = gather_forward_projection(forwardProjection);
-nMeas = struct_or_object_value(opt, "nMeas");
-if ~isempty(nMeas)
-    data.nMeas = nMeas;
+function iterationVolumes = store_projection_metric(iterationVolumes, fieldName, rec)
+if isempty(rec)
+    return
 end
+if ~isfield(iterationVolumes.(fieldName), "logLikelihoodIterations")
+    iterationVolumes.(fieldName).logLikelihoodIterations = zeros(0, 1);
+    iterationVolumes.(fieldName).logLikelihoodValues = zeros(0, 1);
 end
-
-function output = gather_forward_projection(input)
-if iscell(input)
-    output = cell(size(input));
-    for ii = 1:numel(input)
-        output{ii} = gather_forward_projection(input{ii});
-    end
-elseif isa(input, "gpuArray")
-    output = gather(input);
-else
-    output = input;
-end
-end
-
-function value = struct_or_object_value(input, fieldName)
-value = [];
-if isstruct(input) && isfield(input, fieldName)
-    value = input.(fieldName);
-elseif isobject(input) && isprop(input, fieldName)
-    value = input.(fieldName);
-end
+iterationVolumes.(fieldName).logLikelihoodIterations(end + 1, 1) = rec.iteration;
+iterationVolumes.(fieldName).logLikelihoodValues(end + 1, 1) = rec.log_likelihood;
 end
 
 function print_active_unknown_summary(report, caseName)
