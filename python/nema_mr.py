@@ -2744,6 +2744,12 @@ def _full_data_log_likelihood(
     options.verbose = 0
     raw_detector_mask = np.asarray(getattr(options, "maskFP", [])).copy()
     detector_vector = np.asarray(getattr(options, "DetectorVector", [])).copy()
+    # This scorer only forward-projects saved images. A BP mask is unused here,
+    # and OMEGA's CuPy initializer cannot reshape the packed multiresolution BP
+    # mask as one Nx[0] x Ny[0] image. Clear it before addProjector(), which
+    # otherwise re-enables useMaskBP when it sees a nonempty mask.
+    options.useMaskBP = False
+    options.maskBP = np.empty(0, dtype=np.uint8)
     options.addProjector()
     options.initProj()
     forward_project = _forward_projector(options)
