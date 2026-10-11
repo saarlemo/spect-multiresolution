@@ -118,7 +118,8 @@ if name == "truncated"
 elseif name == "full_fov"
     label = "Full FOV";
 elseif startsWith(name, "multires_")
-    label = "MR " + extractAfter(name, "multires_");
+    factorText = replace(extractAfter(name, "multires_"), "p", ".");
+    label = "MR " + replace(factorText, "em", "e-");
 else
     label = strrep(name, "_", " ");
 end

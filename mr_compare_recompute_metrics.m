@@ -212,13 +212,19 @@ switch fieldName
         modelName = "truncated";
         factor = NaN;
     otherwise
-        token = regexp(fieldName, "^multires_([0-9.]+)x$", "tokens", "once");
+        token = regexp(fieldName, "^multires_([0-9pem]+)x$", "tokens", "once");
         if isempty(token)
             error("mr_compare:InvalidSavedCaseName", ...
                 "Cannot determine voxel factor from saved case '%s'.", fieldName);
         end
         modelName = "multiresolution";
-        factor = str2double(token{1});
+        factorToken = strrep(token{1}, "p", ".");
+        factorToken = strrep(factorToken, "em", "e-");
+        factor = str2double(factorToken);
+        if ~isfinite(factor) || factor <= 0
+            error("mr_compare:InvalidSavedCaseName", ...
+                "Cannot determine a positive voxel factor from saved case '%s'.", fieldName);
+        end
 end
 end
 

@@ -35,15 +35,29 @@ if numel(mask) == projectionBinCount ...
     return
 end
 
-% SPECT can provide a detector-head mask with one plane per head. SinM is
-% stored as detector rows, detector columns, heads, then projection frames,
-% so the detector-head mask repeats as a whole for each frame.
+% SPECT can provide a compact detector-head mask with one plane per head.
+% DetectorVector selects the head-specific plane for each SinM projection.
 if isfield(param, "SPECT") && param.SPECT ...
         && isfield(param, "nHeads") && ~isempty(param.nHeads)
     detectorHeadCount = projectionBinCount * double(param.nHeads);
     if numel(mask) == detectorHeadCount ...
-            && mod(measurementCount, detectorHeadCount) == 0
-        included = repmat(logical(mask), measurementCount / detectorHeadCount, 1);
+        && mod(measurementCount, projectionBinCount) == 0
+        projectionCount = measurementCount / projectionBinCount;
+        if ~isfield(param, "DetectorVector") || isempty(param.DetectorVector)
+            error("mr_compare:ProjectionCalibrationDetectorVector", ...
+                "A detector-head mask requires one DetectorVector entry per projection.");
+        end
+        detectorVector = double(param.DetectorVector(:));
+        if numel(detectorVector) ~= projectionCount ...
+                || any(~isfinite(detectorVector)) ...
+                || any(detectorVector ~= fix(detectorVector)) ...
+                || any(detectorVector < 0 | detectorVector >= double(param.nHeads))
+            error("mr_compare:ProjectionCalibrationDetectorVector", ...
+                "DetectorVector must contain one valid zero-based head index per projection.");
+        end
+        byHead = reshape(logical(mask), projectionBinCount, double(param.nHeads));
+        byProjection = byHead(:, detectorVector + 1);
+        included = byProjection(:);
         return
     end
 end

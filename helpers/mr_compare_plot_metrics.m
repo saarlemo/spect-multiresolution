@@ -51,7 +51,7 @@ for rr = 1:numel(referenceTypes)
                     seriesIndex = seriesIndex + 1;
                     plot(metricsTable.iteration(rows), metricsTable.(metricName)(rows), "-", ...
                         "Marker", metric_marker(seriesIndex), ...
-                        "DisplayName", sprintf("MR %dx", factors(ff)));
+                        "DisplayName", sprintf("MR %.15gx", factors(ff)));
                 end
             else
                 rows = modelRows & isfinite(metricsTable.(metricName));
@@ -191,7 +191,7 @@ for groupIndex = 1:numel(groups)
                 & isfinite(metricsTable.(metricName));
             if any(rows)
                 series(end + 1).rows = rows; %#ok<AGROW>
-                series(end).label = sprintf("MR %dx", factors(factorIndex));
+                series(end).label = sprintf("MR %.15gx", factors(factorIndex));
             end
         end
     else

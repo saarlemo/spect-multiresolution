@@ -15,10 +15,17 @@ for ii = 1:numberOfMethods
         primaryOrder(ii) = 1;
         secondaryOrder(ii) = 0;
     elseif startsWith(methodName, "multires_")
-        factorToken = regexp(methodName, "^multires_([0-9]+)x$", "tokens", "once");
+        factorToken = regexp(methodName, "^multires_([0-9pem]+)x$", "tokens", "once");
         if ~isempty(factorToken)
+            factorText = strrep(factorToken{1}, "p", ".");
+            factorText = strrep(factorText, "em", "e-");
+            factorValue = str2double(factorText);
+        else
+            factorValue = NaN;
+        end
+        if isfinite(factorValue) && factorValue > 0
             primaryOrder(ii) = 1;
-            secondaryOrder(ii) = str2double(factorToken{1});
+            secondaryOrder(ii) = factorValue;
         end
     elseif methodName == "truncated"
         primaryOrder(ii) = 3;

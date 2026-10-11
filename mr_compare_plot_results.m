@@ -70,7 +70,8 @@ end
 end
 
 function label = multires_full_recon_label(name)
-label = "MR " + extractAfter(name, "multires_") + " full FOV";
+factorText = replace(extractAfter(name, "multires_"), "p", ".");
+label = "MR " + replace(factorText, "em", "e-") + " full FOV";
 end
 
 function results = load_results(resultsInput)

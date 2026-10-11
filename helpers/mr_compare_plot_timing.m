@@ -64,7 +64,8 @@ if methodName == "full_fov"
 elseif methodName == "truncated"
     label = "Truncated FOV";
 elseif startsWith(methodName, "multires_")
-    label = "MR " + extractAfter(methodName, "multires_");
+    factorText = replace(extractAfter(methodName, "multires_"), "p", ".");
+    label = "MR " + replace(factorText, "em", "e-");
 else
     label = methodName;
 end
