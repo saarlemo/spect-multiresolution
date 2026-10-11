@@ -33,6 +33,11 @@ cfg.comparisonIterations = [1 2 4 8 16 32];
 % These map to options.multiResolutionScale = 1 ./ factors.
 cfg.multiResolutionVoxelFactors = [2 4 8];
 
+% When true, run only the factors above. The suite still loads the Veriton
+% inputs, prepares the ground-truth reference, and calibrates the projector,
+% but skips the full-FOV and truncated-FOV reconstructions.
+cfg.multiResolutionOnly = false;
+
 % Image metrics are computed inside the original high-resolution FOV only.
 % Reconstructions and reference metrics are reported in kBq/mL. The suite
 % never rescales individual reconstruction methods.

@@ -91,6 +91,17 @@ if ~isfield(cfg, "metrics")
 end
 cfg.metrics = string(cfg.metrics);
 cfg.metrics(lower(cfg.metrics) == "ssim") = "ms_ssim";
+if ~isfield(cfg, "multiResolutionOnly")
+    cfg.multiResolutionOnly = false;
+end
+if ~isscalar(cfg.multiResolutionOnly)
+    error("cfg.multiResolutionOnly must be a scalar logical value.");
+end
+cfg.multiResolutionOnly = logical(cfg.multiResolutionOnly);
+if cfg.multiResolutionOnly && (~isfield(cfg, "multiResolutionVoxelFactors") || ...
+        isempty(cfg.multiResolutionVoxelFactors))
+    error("cfg.multiResolutionVoxelFactors must contain at least one factor when cfg.multiResolutionOnly=true.");
+end
 if ~isfield(cfg, "sliceMetricDimension")
     cfg.sliceMetricDimension = 3;
 end

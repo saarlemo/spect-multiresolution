@@ -13,6 +13,19 @@ if isfolder(sourceDir)
     addpath(genpath(sourceDir));
 end
 
+% OMEGA's compiled projector MEX files live beside their C++ sources.
+% Add this directory explicitly so forwardProjection/backwardProjection can
+% resolve the projector built on the current host.
+cppDir = fullfile(repoRoot, "source", "cpp");
+if isfolder(cppDir)
+    addpath(cppDir);
+end
+
+openclDir = fullfile(repoRoot, "source", "opencl");
+if isfolder(openclDir)
+    addpath(openclDir);
+end
+
 veritonHelperDir = fullfile(fileparts(repoRoot), "VeritonCT");
 if isfolder(veritonHelperDir)
     addpath(veritonHelperDir);

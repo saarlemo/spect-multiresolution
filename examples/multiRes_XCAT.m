@@ -13,7 +13,13 @@ addpath(suiteDir);
 setup_multiresolution_comparison();
 
 cfg = mr_compare_config();
-cfg.outputDir = fullfile(repoRoot, "MultiResResults_XCAT_256fov_8i12s");
+defaultOutputDir = fullfile(repoRoot, "MultiResResults_XCAT_256fov_8i12s");
+outputDirOverride = string(getenv("OMEGA_XCAT_RESULTS_DIR"));
+if strlength(outputDirOverride) > 0
+    cfg.outputDir = char(outputDirOverride);
+else
+    cfg.outputDir = defaultOutputDir;
+end
 cfg.experimentName = "XCAT";
 
 % The Veriton options are copied into XCAT_veriton_options.m.
@@ -25,7 +31,12 @@ cfg.metrics = ["cnr", "signal_cv", "ms_ssim", "slice_ms_ssim", "log_likelihood"]
 
 % Mandatory full-FOV ground truth in kBq/mL. It calibrates the projector
 % before reconstruction and is also used for MS-SSIM/RMSE-style metrics.
-cfg.groundTruthFile = fullfile(cfg.outputDir, "XCAT_attenuation_map.mat");
+groundTruthOverride = string(getenv("OMEGA_XCAT_GROUND_TRUTH_FILE"));
+if strlength(groundTruthOverride) > 0
+    cfg.groundTruthFile = char(groundTruthOverride);
+else
+    cfg.groundTruthFile = fullfile(cfg.outputDir, "XCAT_attenuation_map.mat");
+end
 cfg.groundTruthVariable = "ground_truth";
 cfg.saveAttenuationMap = false;
 cfg.stopAfterSavingAttenuationMap = false;

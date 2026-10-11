@@ -39,8 +39,12 @@ if caseName == "NEMA"
     options.Nx = 32;
     options.Ny = 32;
     options.Nz = 24;
-    options.oOffsetX = -20 * options.dPitchX;
-    options.oOffsetY = -10 * options.dPitchX;
+    % Place the high-resolution ROI 8 detector pitches lower and 2 pitches
+    % farther right than the previous NEMA placement. The eFOV lattice is
+    % phased independently below so each ROI boundary falls on an 8-pitch
+    % cell boundary (the coarsest multiresolution scale in the suite).
+    options.oOffsetX = -12 * options.dPitchX;
+    options.oOffsetY = -8 * options.dPitchY;
     options.oOffsetZ = 7 * options.dPitchY;
     options.normalization_correction = true;
     options.useMaskFP = true;
@@ -48,8 +52,10 @@ else
     options.Nx = 48;
     options.Ny = 48;
     options.Nz = 48;
-    options.oOffsetX = 10 * options.dPitchX;
-    options.oOffsetY = -12 * options.dPitchX;
+    % Place the XCAT high-resolution ROI down and right by eight detector
+    % pitches in the transverse plane. Keep its axial source region fixed.
+    options.oOffsetX = -8 * options.dPitchX;
+    options.oOffsetY = 8 * options.dPitchY;
     options.oOffsetZ = 14 * options.dPitchY;
     options.normalization_correction = false;
     options.useMaskFP = false;
@@ -68,15 +74,55 @@ options.useTotLength = true;
 % XCAT's measured geometry is applied below from the simulation inputs on LUMI.
 options.useEFOV = true;
 options.eFOVSize = [256 * options.dPitchX, 256 * options.dPitchX, 256 * options.dPitchY];
-options.eFOVShift = -[options.oOffsetX, options.oOffsetY, options.oOffsetZ];
+if caseName == "NEMA"
+    % Keep the ROI at its requested physical location while phasing the
+    % extended grid so the ROI lower boundary is offset by [12, 13, 15]
+    % coarse cells from the extended-grid lower boundary. With a 256-pitch
+    % extended FOV and ROI dimensions
+    % [32, 32, 24] pitches, this makes every multi-resolution slab boundary
+    % land on the 8-pitch lattice, avoiding assembly shifts at 2x/4x/8x.
+    options.eFOVShift = [16 * options.dPitchX, ...
+        8 * options.dPitchY, -4 * options.dPitchY];
+else
+    % The XCAT ROI is 48 voxels wide in each direction and the extended grid
+    % is 256 voxels wide. Its 104-voxel half-margin is divisible by 8, so
+    % phase each extended-grid slab boundary on the 8-voxel lattice. The
+    % axial ROI location remains fixed while the extended grid is shifted by
+    % 16 pitches to align its slab boundary.
+    options.eFOVShift = [8 * options.dPitchX, ...
+        -8 * options.dPitchY, -16 * options.dPitchY];
+end
 options.useMultiResolutionVolumes = true;
 options.multiResolutionScale = 1 / 4;
 options = CTEFOVCorrection(options);
 options.storeMultiResolution = true;
 
+if caseName == "XCAT"
+    % Set the known scanner ellipse before loadVeritonData builds maskBP.
+    % CTEFOVCorrection has already expanded axial_fov to the 256-grid here,
+    % so the z radius matches the grid on which the loader samples the mask.
+    options.ellipseCenterX = -25.23;
+    options.ellipseCenterY = 0.78;
+    options.ellipseCenterZ = 0;
+    options.ellipseRadiusX = 158.90;
+    options.ellipseRadiusY = 221.62;
+    options.ellipseRadiusZ = options.axial_fov / 2;
+    options.ellipsePower = 2;
+    options.ellipseParametersDerived = false;
+    options.ellipseCenterOffsetApplied = true;
+end
+
 options.attenuation_correction = true;
 options.CT_attenuation = true;
-options.useMaskBP = false;
+% Limit NEMA multiresolution backprojection updates to the scanner's
+% super-ellipse. The loader builds maskBP from the Veriton geometry.
+if caseName == "NEMA"
+    options.useMaskBP = true;
+    options.maskBPType = "ellipse";
+else
+    options.useMaskBP = true;
+    options.maskBPType = "ellipse";
+end
 options.scatter_correction = true;
 if caseName == "XCAT"
     % Match the peak and lower scatter channels saved by xcat_210MBq_v8.
@@ -103,6 +149,18 @@ options.projector_type = 2;
 options.partitions = 1;
 if loadData
     options = loadVeritonData(options);
+    if caseName == "NEMA"
+        expectedMaskSize = [double(options.Nx(1)), double(options.Ny(1)), ...
+            double(options.Nz(1))];
+        if ~isfield(options, "useMaskBP") || ~options.useMaskBP || ...
+                ~isfield(options, "maskBP") || isempty(options.maskBP) || ...
+                ~isequal(size(options.maskBP), expectedMaskSize)
+            error("mr_compare:VeritonEllipseMaskUnavailable", ...
+                ["The NEMA suite requires a full-grid ellipse backprojection mask " ...
+                 "from the VeritonCT loader; expected mask size [%s]."], ...
+                num2str(expectedMaskSize));
+        end
+    end
     if ~options.attenuation_correction || ~options.CT_attenuation || ...
             ~isfield(options, "veritonAttenuationDomain") || ...
             string(options.veritonAttenuationDomain) ~= "image"
@@ -145,6 +203,22 @@ if caseName == "XCAT"
     options.ellipsePower = 2;
     options.ellipseParametersDerived = false;
     options.ellipseCenterOffsetApplied = true;
+    % loadVeritonData can derive ellipse values from acquisition metadata.
+    % XCAT's scanner ellipse is the hardcoded geometry above, so rebuild the
+    % mask after applying it rather than retaining a mask made from a
+    % different or absent metadata record.
+    options.maskBPType = "ellipse";
+    options = set_veriton_maskbp_from_ellipse(options);
+    expectedMaskSize = [double(options.Nx(1)), double(options.Ny(1)), ...
+        double(options.Nz(1))];
+    if ~options.useMaskBP || ~isfield(options, "maskBP") || ...
+            ~isequal(size(options.maskBP), expectedMaskSize) || ...
+            ~any(options.maskBP(:))
+        error("mr_compare:XcatEllipseMaskUnavailable", ...
+            ["The XCAT suite requires a nonempty full-grid backprojection " ...
+             "mask made from its hardcoded scanner ellipse; expected size [%s]."], ...
+            num2str(expectedMaskSize));
+    end
 end
 
 options.beta_temporal = 0.8;

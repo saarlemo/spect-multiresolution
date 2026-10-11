@@ -1,7 +1,7 @@
 %% Main script for Veriton multiresolution vs truncated-FOV comparison
 % This script resolves paths from its own location and can run from any cwd.
 % It creates full-FOV high-resolution OSEM, truncated-FOV OSEM,
-% and multiresolution OSEM reconstructions with 2x, 4x, and 8x voxels.
+% and multiresolution OSEM reconstructions with 1x, 2x, 4x, and 8x voxels.
 
 clear
 clc
@@ -13,7 +13,13 @@ addpath(suiteDir);
 setup_multiresolution_comparison();
 
 cfg = mr_compare_config();
-cfg.outputDir = fullfile(repoRoot, "MultiResResults_NEMA_256fov_8i12s_normalized");
+defaultOutputDir = fullfile(repoRoot, "MultiResResults_NEMA_256fov_8i12s_normalized");
+outputDirOverride = string(getenv("OMEGA_NEMA_RESULTS_DIR"));
+if strlength(outputDirOverride) > 0
+    cfg.outputDir = char(outputDirOverride);
+else
+    cfg.outputDir = defaultOutputDir;
+end
 cfg.experimentName = "NEMA";
 
 % The Veriton options are copied into NEMA_veriton_options.m.
@@ -27,7 +33,12 @@ cfg.metrics = ["cnr", "signal_cv", "ms_ssim", "slice_ms_ssim", "log_likelihood"]
 % before reconstruction and is also used for MS-SSIM/RMSE-style metrics.
 % To create its scanner-grid template, set cfg.saveAttenuationMap = true and
 % cfg.stopAfterSavingAttenuationMap = true, then edit the saved MAT file.
-cfg.groundTruthFile = fullfile(cfg.outputDir, "NEMA_attenuation_map.mat");
+groundTruthOverride = string(getenv("OMEGA_NEMA_GROUND_TRUTH_FILE"));
+if strlength(groundTruthOverride) > 0
+    cfg.groundTruthFile = char(groundTruthOverride);
+else
+    cfg.groundTruthFile = fullfile(cfg.outputDir, "NEMA_attenuation_map.mat");
+end
 cfg.groundTruthVariable = "ground_truth";
 cfg.saveAttenuationMap = false;
 cfg.stopAfterSavingAttenuationMap = false;
@@ -39,7 +50,7 @@ cfg.cnrMaskVariable = "CNR_mask";
 % Reconstruction and comparison checkpoints.
 cfg.reconstructionIterations = 8;
 cfg.comparisonIterations = [1 2 3 4 5 6 7 8];
-cfg.multiResolutionVoxelFactors = [2 4 8];
+cfg.multiResolutionVoxelFactors = [1 2 4 8];
 
 % Slice PDF color limits. Leave [] for automatic percentile scaling.
 % Example: cfg.sliceClim = [0 700];
