@@ -114,15 +114,9 @@ end
 
 options.attenuation_correction = true;
 options.CT_attenuation = true;
-% Limit NEMA multiresolution backprojection updates to the scanner's
-% super-ellipse. The loader builds maskBP from the Veriton geometry.
-if caseName == "NEMA"
-    options.useMaskBP = true;
-    options.maskBPType = "ellipse";
-else
-    options.useMaskBP = true;
-    options.maskBPType = "ellipse";
-end
+% Limit both acquisitions' backprojection updates to the scanner ellipse.
+options.useMaskBP = true;
+options.maskBPType = "ellipse";
 options.scatter_correction = true;
 if caseName == "XCAT"
     % Match the peak and lower scatter channels saved by xcat_210MBq_v8.
