@@ -180,8 +180,8 @@ options.ellipseCenterOffsetApplied = true;
 % XCAT's scanner ellipse is the hardcoded geometry above, so rebuild the
 % mask after applying it rather than retaining a mask made from a
 % different or absent metadata record.
-options.maskBPType = "ellipse";
 if strlength(packageFile) == 0
+    options.maskBPType = "ellipse";
     options = set_veriton_maskbp_from_ellipse(options);
 end
 expectedMaskSize = [double(options.Nx(1)), double(options.Ny(1)), ...

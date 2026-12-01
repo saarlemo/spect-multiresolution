@@ -1,6 +1,10 @@
-function value = mr_compare_masked_ms_ssim(reference, estimate, mask)
+function value = mr_compare_masked_ms_ssim(reference, estimate, mask, dynamicRange)
 %MR_COMPARE_MASKED_MS_SSIM Compute MS-SSIM over masked phantom voxels.
 
+if nargin < 4
+    dynamicRange = 1;
+end
+validateattributes(dynamicRange, {'numeric'}, {'scalar', 'real', 'finite', 'positive'});
 reference = single(reference);
 estimate = single(estimate);
 if ~isequal(size(reference), size(estimate))
@@ -36,8 +40,8 @@ numberOfScales = min(5, ceil(log2(min(size(reference)))) + 1);
 weights = gaussian_kernel(numberOfScales, 1);
 weights = weights(:);
 gaussian = gaussian_kernel(11, 1.5);
-c1 = single(0.01 ^ 2);
-c2 = single(0.03 ^ 2);
+c1 = single((0.01 * dynamicRange) ^ 2);
+c2 = single((0.03 * dynamicRange) ^ 2);
 csValues = zeros(numberOfScales, 1);
 ssimValues = zeros(numberOfScales, 1);
 

@@ -25,7 +25,11 @@ for metric = metrics(:)'
     switch lower(string(metric))
         case {"ms_ssim", "ssim"}
             phantomMask = metric_mask(cfg, "phantomMask", size(reference));
-            rec.ms_ssim = mr_compare_masked_ms_ssim(reference, estimate, phantomMask);
+            if isfield(cfg, "msSsimDynamicRange")
+                rec.ms_ssim = mr_compare_masked_ms_ssim(reference, estimate, phantomMask, cfg.msSsimDynamicRange);
+            else
+                rec.ms_ssim = mr_compare_masked_ms_ssim(reference, estimate, phantomMask);
+            end
         case "cnr_wall_cavity"
             if ~isfield(cfg, "cnrHotSignalMask") || ~isfield(cfg, "cnrColdSignalMask")
                 error("mr_compare:XcatLvMaskRequired", "Wall-to-cavity CNR requires both LV masks.");

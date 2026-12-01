@@ -9,6 +9,12 @@ if string(caseName) == "XCAT"
     imageMetrics = ["ms_ssim", "cnr_wall_cavity"];
 end
 metricConfig = struct("groundTruthFile", maskFile, "cnrMaskVariable", "CNR_mask");
+rangeOverride = getenv("OMEGA_" + upper(string(caseName)) + "_MS_SSIM_DYNAMIC_RANGE");
+if ~isempty(rangeOverride)
+    metricConfig.msSsimDynamicRange = str2double(rangeOverride);
+    validateattributes(metricConfig.msSsimDynamicRange, {'numeric'}, ...
+        {'scalar', 'real', 'finite', 'positive'});
+end
 [maskContext, metricConfig] = mr_compare_prepare_cnr_context( ...
     metricConfig, imageMetrics, baseOptions, fullOptions);
 if string(caseName) == "NEMA" && ...
@@ -58,6 +64,9 @@ runInfo = struct("caseName", string(caseName), "model", string(model), ...
         ["NxOrig", "NyOrig", "NzOrig", "FOVxOrig", "FOVyOrig", "axialFOVOrig", "oOffsetX", "oOffsetY", "oOffsetZ"]), ...
     "fullGeometry", select_geometry(fullOptions, ...
         ["FOVa_x", "FOVa_y", "axial_fov", "oOffsetX", "oOffsetY", "oOffsetZ"]));
+if isfield(metricConfig, "msSsimDynamicRange")
+    runInfo.msSsimDynamicRange = metricConfig.msSsimDynamicRange;
+end
 end
 
 function geometry = select_geometry(options, names)

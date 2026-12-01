@@ -19,8 +19,20 @@ if ~isfile(fileName)
     error("cfg.groundTruthFile does not exist: %s", fileName);
 end
 
-[volume, variableName, sourceGrid] = load_volume(fileName, cfg);
+[volume, variableName, sourceGrid, totalActivityMBq] = load_volume(fileName, cfg);
 [fullVolume, highVolume, highRegion] = place_volume(volume, highParam, fullParam, cfg, sourceGrid);
+if ~isempty(totalActivityMBq)
+    validateattributes(totalActivityMBq, {'numeric'}, {'scalar', 'real', 'finite', 'positive'});
+    targetGrid = grid_from_param(fullParam);
+    regriddedActivityMBq = sum(double(fullVolume(:))) * prod(targetGrid.spacingMm) / 1e6;
+    if ~isfinite(regriddedActivityMBq) || regriddedActivityMBq <= 0
+        error("mr_compare:InvalidGroundTruthActivity", ...
+            "The activity-normalized ground truth must have positive activity on the full grid.");
+    end
+    scale = single(totalActivityMBq / regriddedActivityMBq);
+    fullVolume = fullVolume .* scale;
+    highVolume = highVolume .* scale;
+end
 
 reference.enabled = true;
 reference.sourceFile = fileName;
@@ -31,9 +43,13 @@ reference.highResolutionVolume = highVolume;
 reference.highResolutionRegion = highRegion;
 end
 
-function [volume, variableName, sourceGrid] = load_volume(fileName, cfg)
+function [volume, variableName, sourceGrid, totalActivityMBq] = load_volume(fileName, cfg)
 data = load(fileName);
 sourceGrid = load_grid_metadata(data);
+totalActivityMBq = [];
+if isfield(data, "groundTruthTotalActivityMBq")
+    totalActivityMBq = data.groundTruthTotalActivityMBq;
+end
 if isfield(cfg, "groundTruthVariable") && strlength(string(cfg.groundTruthVariable)) > 0
     variableName = string(cfg.groundTruthVariable);
     if ~isfield(data, variableName)
