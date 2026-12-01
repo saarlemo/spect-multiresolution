@@ -26,7 +26,7 @@ outputDir = fullfile(repoRoot, "MultiResResults_XCAT_256fov_8i12s");
 groundTruthFile = fullfile(outputDir, "XCAT_attenuation_map.mat");
 if ~isfile(groundTruthFile)
     error("mr_compare:XcatGroundTruthTemplate", ...
-        "Create the attenuation-map template first by running the XCAT example with cfg.saveAttenuationMap=true and cfg.stopAfterSavingAttenuationMap=true. Expected: %s", ...
+        "Provide an existing XCAT MAT file at %s before preparing its ground truth.", ...
         groundTruthFile);
 end
 
@@ -53,10 +53,7 @@ ground_truth = padarray(ground_truth, [0 0 64 + axialShift], 0, "pre");
 ground_truth = padarray(ground_truth, [0 0 64 - axialShift], 0, "post");
 ground_truth = ground_truth(:, :, floor((size(ground_truth, 3) - 256) / 2) + (1:256));
 
-CNR_mask = ground_truth;
-CNR_mask((CNR_mask > 0) & (CNR_mask ~= 75)) = 2;
-CNR_mask(CNR_mask == 75) = 1;
 ground_truth = ground_truth * scale;
 
-save(groundTruthFile, "ground_truth", "CNR_mask", "-append");
-fprintf("Saved scaled XCAT ground truth to %s\n", groundTruthFile);
+save(groundTruthFile, "ground_truth", "-append");
+fprintf("Saved scaled XCAT ground truth to %s. Prepare a separate LV mask with create_xcat_lv_mask.\n", groundTruthFile);

@@ -1,7 +1,7 @@
 function [context, metricConfig] = mr_compare_prepare_cnr_context(cfg, metrics, highParam, fullParam)
 %MR_COMPARE_PREPARE_CNR_CONTEXT Load high-resolution ROI masks for signal metrics.
 
-metrics = string(metrics(:)');
+metrics = lower(string(metrics(:)'));
 metricConfig = cfg;
 context = struct( ...
     "enabled", false, ...
@@ -11,27 +11,38 @@ context = struct( ...
     "fullMask", [], ...
     "highResolutionMask", [], ...
     "signalMask", [], ...
+    "hotSignalMask", [], ...
+    "coldSignalMask", [], ...
     "backgroundMask", [], ...
+    "phantomMask", [], ...
     "metricConfig", struct());
 
-needsCnr = any(lower(metrics) == "cnr");
-needsSignalCv = any(lower(metrics) == "signal_cv");
-if isempty(metrics) || ~(needsCnr || needsSignalCv)
+needsCnr = any(ismember(metrics, ["cnr" "cnr_hot" "cnr_cold"]));
+needsWallCavity = any(metrics == "cnr_wall_cavity");
+needsPhantom = any(ismember(metrics, ["ms_ssim" "ssim"]));
+if isempty(metrics) || ~(needsCnr || needsWallCavity || needsPhantom)
     return
 end
 
 if ~isfield(cfg, "groundTruthFile") || strlength(string(cfg.groundTruthFile)) == 0
-    error("CNR and signal CV require cfg.groundTruthFile because the ROI mask is loaded from the same MAT file.");
+    error("CNR and phantom-masked SSIM require cfg.groundTruthFile because the mask is loaded from the same MAT file.");
 end
 if ~isfield(cfg, "cnrMaskVariable") || strlength(string(cfg.cnrMaskVariable)) == 0
-    error("CNR and signal CV require cfg.cnrMaskVariable. Use a labeled mask with 1=signal, 2=background, 0=ignored.");
+    error("CNR and phantom-masked SSIM require cfg.cnrMaskVariable. Use labels 1=hot sphere, 2=phantom background, 3=cold sphere, 4=other phantom, 0=outside.");
 end
 
 [fullMask, highMask, highRegion] = load_cnr_mask(cfg, highParam, fullParam);
-signalMask = highMask == 1;
+hotSignalMask = highMask == 1;
+coldSignalMask = highMask == 3;
+signalMask = hotSignalMask | coldSignalMask;
 backgroundMask = highMask == 2;
-if ~any(signalMask(:))
-    error("ROI mask '%s' must contain label 1 signal voxels after cropping.", ...
+phantomMask = highMask > 0;
+if needsWallCavity && (~any(hotSignalMask(:)) || ~any(coldSignalMask(:)))
+    error("mr_compare:XcatLvMaskRequired", ...
+        "Wall-to-cavity CNR requires both LV wall and LV cavity voxels after cropping.");
+end
+if needsCnr && ~any(signalMask(:))
+    error("ROI mask '%s' must contain hot or cold sphere voxels after cropping.", ...
         string(cfg.cnrMaskVariable));
 end
 if needsCnr && ~any(backgroundMask(:))
@@ -40,7 +51,10 @@ if needsCnr && ~any(backgroundMask(:))
 end
 
 metricConfig.cnrSignalMask = signalMask;
+metricConfig.cnrHotSignalMask = hotSignalMask;
+metricConfig.cnrColdSignalMask = coldSignalMask;
 metricConfig.cnrBackgroundMask = backgroundMask;
+metricConfig.phantomMask = phantomMask;
 
 context.enabled = true;
 context.source = string(cfg.groundTruthFile);
@@ -49,10 +63,16 @@ context.fullMask = fullMask;
 context.highResolutionMask = highMask;
 context.highResolutionRegion = highRegion;
 context.signalMask = signalMask;
+context.hotSignalMask = hotSignalMask;
+context.coldSignalMask = coldSignalMask;
 context.backgroundMask = backgroundMask;
+context.phantomMask = phantomMask;
 context.metricConfig = struct( ...
     "cnrSignalMask", signalMask, ...
-    "cnrBackgroundMask", backgroundMask);
+    "cnrHotSignalMask", hotSignalMask, ...
+    "cnrColdSignalMask", coldSignalMask, ...
+    "cnrBackgroundMask", backgroundMask, ...
+    "phantomMask", phantomMask);
 end
 
 function [fullMask, highMask, highRegion] = load_cnr_mask(cfg, highParam, fullParam)

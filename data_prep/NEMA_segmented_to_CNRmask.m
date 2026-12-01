@@ -19,12 +19,12 @@ idxVals = [
     18,... % 5th largest sphere
     19,... % 6th largest sphere
 ];
-targetVals = [ % CNR mask
+targetVals = [ % CNR mask: 1=hot sphere, 2=phantom background, 3=cold sphere, 4=spine
     0,... % Background (air)
     2,... % Phantom background (water)
-    1,... % Spine
-    1,... % 1st largest sphere
-    1,... % 2nd largest sphere
+    4,... % Spine
+    3,... % 1st largest sphere (cold)
+    3,... % 2nd largest sphere (cold)
     1,... % 3rd largest sphere
     1,... % 4th largest sphere
     1,... % 5th largest sphere
