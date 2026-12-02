@@ -1,6 +1,6 @@
 # Multiresolution comparison
 
-This MATLAB script suite accompanies the publication [1], which introduces a multi-resolution  grid representation for single photone emission computed tomography (SPECT). The multi-resolution reconstructions are compared to conventional uniform grid reconstructions.
+This MATLAB script suite accompanies the publication [1], which introduces a multi-resolution  grid representation for single photon emission computed tomography (SPECT). The multi-resolution reconstructions are compared to conventional uniform grid reconstructions.
 
 ## Reproduce the comparison
 
