@@ -1,8 +1,10 @@
 # Multiresolution comparison
 
-This MATLAB suite compares full-volume, truncated-volume and multiresolution SPECT reconstructions for the NEMA and XCAT phantoms.
+This MATLAB script suite accompanies the publication [1], which introduces a multi-resolution  grid representation for single photone emission computed tomography (SPECT). The multi-resolution reconstructions are compared to conventional uniform grid reconstructions.
 
 ## Reproduce the comparison
+
+Get data from [https://zenodo.org/records/24709532](https://zenodo.org/records/24709532).
 
 Install MATLAB and the OMEGA toolbox. Place the OMEGA checkout, this suite, and the two downloaded MAT files in this layout:
 
@@ -21,3 +23,7 @@ The launcher runs both cases. To run a single reconstruction, call its correspon
 The default projector is the orthogonal distance ray tracer. For a faster run with a Siddon ray tracer and one ray per detector bin, set `OMEGA_MULTIRES_PROJECTOR_TYPE` to `1` before calling `run_reconstructions`. Set `OMEGA_NEMA_RESULTS_DIR` and `OMEGA_XCAT_RESULTS_DIR` to separate paths when keeping results for both projector types.
 
 Use `OMEGA_REPO_ROOT` to point to a different OMEGA checkout, `OMEGA_MULTIRES_DATA_DIR` to point to a different data folder, and `OMEGA_NEMA_MAT_FILE` or `OMEGA_XCAT_MAT_FILE` to override individual files. Output paths can be overridden with `OMEGA_NEMA_RESULTS_DIR` and `OMEGA_XCAT_RESULTS_DIR`. The packages already include the native OMEGA inputs and ground-truth masks.
+
+## References
+
+[1] TODO: add
