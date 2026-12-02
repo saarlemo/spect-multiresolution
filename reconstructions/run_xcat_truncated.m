@@ -277,11 +277,7 @@ options.storeFP = false;
 options.verbose = 2;
 fprintf("Running XCAT truncated reconstruction\n");
 tStart = tic;
-if exist("reconstructions_mainSPECT", "file") == 2
-    [pz, recPar, opt, fp] = reconstructions_mainSPECT(options);
-else
-    [pz, recPar, opt, fp] = reconstructions_main(options);
-end
+[pz, recPar, opt, fp] = mr_compare_reconstruct(options);
 reconstructionParameters = opt.param;
 wallClockSeconds = toc(tStart);
 outputFile = fullfile(outputDir, "xcat_truncated_reconstruction.mat");

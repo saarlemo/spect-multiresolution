@@ -39,6 +39,9 @@ end
 
 calibrationOptions = fullFovOptions;
 calibrationOptions.global_correction_factor = 1;
+initialRng = rng;
+restoreRng = onCleanup(@() rng(initialRng)); %#ok<NASGU>
+rng(67, "twister");
 projector = prepare_projector(calibrationOptions);
 [measured, additive, projected, included] = project_reference(projector, groundTruth);
 calibration = mr_compare_projection_calibration_gain( ...
