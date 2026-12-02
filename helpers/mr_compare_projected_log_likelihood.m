@@ -249,6 +249,11 @@ end
 pituus = measurement_offsets(opt, param, subsets, subsetProjections);
 sinogram = measurement_data(param);
 included = mr_compare_projection_mask(param, numel(sinogram));
+predictionFloor = 1e-5;
+if isfield(param, "epps") && ~isempty(param.epps)
+    predictionFloor = double(param.epps);
+    validateattributes(predictionFloor, {'numeric'}, {'scalar', 'real', 'finite', 'positive'});
+end
 isTof = isfield(param, "TOF") && param.TOF;
 if isTof
     if ~isfield(param, "TOF_bins") || isempty(param.TOF_bins)
@@ -292,7 +297,8 @@ for subsetIndex = 1:subsets
     end
     valid = isfinite(measured) & isfinite(lambda) & subsetIncluded;
     measured = measured(valid);
-    lambda = max(lambda(valid), realmin("double"));
+    % Stabilize the Poisson score near zero at OMEGA's numerical floor.
+    lambda = max(lambda(valid), predictionFloor);
     % Drop the constant -gammaln(y + 1) term; it is identical for every method.
     value = value + sum(measured .* log(lambda) - lambda);
 end
